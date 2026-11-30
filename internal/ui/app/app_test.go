@@ -118,6 +118,39 @@ func TestMousePressActivatesSidebarEntry(t *testing.T) {
 	}
 }
 
+// TestMouseWheelOverSidebarCyclesModules pins the mouse navigation of the
+// module switcher: a wheel notch over the sidebar moves to the next or
+// previous module exactly like tab/shift+tab, wrapping at both ends, and
+// leaving the sidebar selection in sync. A wheel over the content pane is
+// not a module switch.
+func TestMouseWheelOverSidebarCyclesModules(t *testing.T) {
+	wheel := func(x, y int, button tea.MouseButton) tea.MouseMsg {
+		return tea.MouseMsg{Action: tea.MouseActionPress, Button: button, X: x, Y: y}
+	}
+	m, _ := send(t, New(config.Default()), tea.WindowSizeMsg{Width: 100, Height: 30})
+
+	m, _ = send(t, m, wheel(2, 3, tea.MouseButtonWheelDown))
+	if m.active != screens.Processes {
+		t.Fatalf("wheel down over the sidebar = %v, want Processes", m.active)
+	}
+	if got := m.sidebar.Selected(); got != screens.Processes {
+		t.Errorf("sidebar selection = %v, want Processes", got)
+	}
+
+	// Wheel up from the first module wraps to the last, like shift+tab.
+	m, _ = send(t, m, wheel(2, 3, tea.MouseButtonWheelUp))
+	m, _ = send(t, m, wheel(2, 3, tea.MouseButtonWheelUp))
+	if m.active != screens.Containers {
+		t.Errorf("wheel up past the first module = %v, want Containers", m.active)
+	}
+
+	// Over the content pane the event stays with the active screen.
+	m, _ = send(t, m, wheel(40, 3, tea.MouseButtonWheelDown))
+	if m.active != screens.Containers {
+		t.Errorf("wheel over the content pane switched to %v, want Containers", m.active)
+	}
+}
+
 func TestWindowSizeUpdatesDimensions(t *testing.T) {
 	m, _ := send(t, New(config.Default()), tea.WindowSizeMsg{Width: 120, Height: 40})
 	if m.width != 120 || m.height != 40 {

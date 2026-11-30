@@ -48,7 +48,7 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 - Screen stack with detail views: process, unit and log-entry drill-down; `esc` pops
 - Palette actions: process signals and unit lifecycle, root-confirmed and audited
 - Per-screen action keybindings via the `screen_keys` config section
-- Storage: disks, partitions, usage
+- Storage: disks, partitions and usage with sort/filter, threshold-colored usage, empty states, and mouse-wheel navigation
 - Network interfaces and live traffic
 - Listening ports and active connections
 - Installed package count via pacman, dpkg or rpm
