@@ -15,7 +15,7 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 
 ## Status
 
-> **v0.10.0 is released — milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed
+> **v0.11.0 is released — milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed
 > sensor detection; v0.2.1 hardened the release pipeline and UI; v0.3.0 added
 > portability; v0.4.0 added containers; v0.5.0 shipped SMART disk health and
 > v0.5.1 removed it because SMART reads require root or `CAP_SYS_RAWIO`;
@@ -31,7 +31,10 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 > landing on the first unit; v0.10.0 improved the logs panel: a shared
 > keyboard/mouse selection cursor, one-row-per-notch wheel navigation,
 > explicit follow pause/resume, paused-position and no-match status, and
-> idle-round render caching.**
+> idle-round render caching; v0.11.0 fixed the storage panel: rows no longer
+> overlay the sidebar, fast module switches leave no stale content, usage
+> quantities are right-aligned and threshold-colored, empty views explain
+> themselves, and the table and module sidebar scroll with the mouse wheel.**
 > The binary launches the full TUI: dashboard, processes, services and journal
 > logs, storage, network, packages, access audit, and containers, with a
 > command palette, screen stack and detail views, keyboard and mouse control,
