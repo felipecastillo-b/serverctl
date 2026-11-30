@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.9.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.9.0) (2026-11-25).**
+**Current release: [v0.10.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.10.0) (2026-11-30).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -11,7 +11,10 @@ separation; v0.7.0 improved dashboard readability; v0.8.0 improved the
 processes panel with a pane-wide aligned table, empty-filter states,
 sort-to-top selection, and one-row-per-notch wheel navigation; v0.9.0 improved
 the services panel with mouse-wheel scrolling, a color-coded health summary,
-empty states, and sort-to-top selection. This document
+empty states, and sort-to-top selection; v0.10.0 improved the logs panel with
+a shared keyboard/mouse selection cursor, one-row-per-notch wheel navigation,
+explicit follow pause/resume, paused-position and no-match status, and
+idle-round render caching. This document
 covers what
 is delivered, how work flows, the live bug queue, and the proposed milestones
 ahead. Everything under "Proposed milestones" is a proposal — the maintainer
@@ -29,7 +32,7 @@ prunes, splits, or reorders.
 ### Release policy (0.x)
 
 - Bug-fix-only batches tag patch releases: `v0.7.1`, `v0.7.2`, ...
-- The first new feature or visible change bumps MINOR: `v0.9.0`.
+- The first new feature or visible change bumps MINOR: `v0.10.0`.
 - Docs-only changes ride along with the next release and do not need a tag.
 - Tags are annotated (`serverctl vX.Y.Z — summary`); the release workflow
   publishes automatically on tag push.
@@ -109,6 +112,11 @@ one-row-per-notch mouse-wheel navigation
 a color-coded health summary, empty states, and sort changes that land on the
 first unit
 ([#87](https://github.com/felipecastillo-b/serverctl/pull/87)).
+**v0.10.0** — logs panel: a shared keyboard/mouse selection cursor,
+one-row-per-notch wheel navigation, explicit follow pause/resume,
+paused-position and no-match status, and idle-round render caching
+([#88](https://github.com/felipecastillo-b/serverctl/issues/88),
+[#89](https://github.com/felipecastillo-b/serverctl/pull/89)).
 
 ### Released versions
 
@@ -126,6 +134,7 @@ first unit
 | [`v0.7.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.7.0) | 2026-11-20 | Dashboard readability: normalized load, per-core CPU table/heatmap, aligned memory/swap, grouped sensor temperatures |
 | [`v0.8.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.8.0) | 2026-11-23 | Processes readability: pane-wide aligned table, empty states, sort-to-top selection, one-row wheel scrolling |
 | [`v0.9.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.9.0) | 2026-11-25 | Services readability: one-row wheel scrolling, color-coded health summary, empty states, sort-to-top selection |
+| [`v0.10.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.10.0) | 2026-11-30 | Logs panel: keyboard/mouse selection, one-row wheel navigation, explicit follow, idle-round render caching |
 
 ### Shipped modules
 

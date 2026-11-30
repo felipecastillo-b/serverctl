@@ -15,7 +15,7 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 
 ## Status
 
-> **v0.9.0 is released — milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed
+> **v0.10.0 is released — milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed
 > sensor detection; v0.2.1 hardened the release pipeline and UI; v0.3.0 added
 > portability; v0.4.0 added containers; v0.5.0 shipped SMART disk health and
 > v0.5.1 removed it because SMART reads require root or `CAP_SYS_RAWIO`;
@@ -28,7 +28,10 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 > changes landing on the top consumer, and one-row-per-notch mouse-wheel
 > navigation; v0.9.0 improved the services panel: one-row-per-notch wheel
 > navigation, a color-coded health summary, empty states, and sort changes
-> landing on the first unit.**
+> landing on the first unit; v0.10.0 improved the logs panel: a shared
+> keyboard/mouse selection cursor, one-row-per-notch wheel navigation,
+> explicit follow pause/resume, paused-position and no-match status, and
+> idle-round render caching.**
 > The binary launches the full TUI: dashboard, processes, services and journal
 > logs, storage, network, packages, access audit, and containers, with a
 > command palette, screen stack and detail views, keyboard and mouse control,
@@ -41,7 +44,7 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
 - Process list with sort/filter, mouse-wheel navigation, confirmed signal actions, and drill-down details
-- systemd services (start/stop/restart via D-Bus) with mouse-wheel navigation, journal log viewer, and drill-down details
+- systemd services (start/stop/restart via D-Bus) with mouse-wheel navigation, a journal log viewer with keyboard/mouse selection, and drill-down details
 - Screen stack with detail views: process, unit and log-entry drill-down; `esc` pops
 - Palette actions: process signals and unit lifecycle, root-confirmed and audited
 - Per-screen action keybindings via the `screen_keys` config section
