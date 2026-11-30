@@ -88,21 +88,21 @@ func TestProcessesWheelReachesTheScreenThroughContentCoordinates(t *testing.T) {
 		t.Errorf("wheel inside the pane did not move the selection: pid %d", after.PID)
 	}
 
-	for _, tc := range []struct {
-		name string
-		x, y int
-	}{
-		{"sidebar", 2, 3},
-		{"header", 30, 0},
-	} {
-		n := newProcessesModel(t)
-		n.View()
-		before := target(n)
-		n, _ = send(t, n, wheel(tc.x, tc.y))
-		if after := target(n); after.PID != before.PID {
-			t.Errorf("wheel over the %s moved the selection %d -> %d",
-				tc.name, before.PID, after.PID)
-		}
+	// A wheel over the header carries negative local Y and stays with the
+	// shell; the selected process must not move.
+	n := newProcessesModel(t)
+	n.View()
+	before = target(n)
+	n, _ = send(t, n, wheel(30, 0))
+	if after := target(n); after.PID != before.PID {
+		t.Errorf("wheel over the header moved the selection %d -> %d", before.PID, after.PID)
+	}
+
+	// A wheel over the sidebar is the shell's module switcher now: it
+	// cycles modules instead of touching the content selection.
+	n, _ = send(t, n, wheel(2, 3))
+	if n.active != screens.Services {
+		t.Errorf("wheel over the sidebar = %v, want Services", n.active)
 	}
 
 	modal := newProcessesModel(t)

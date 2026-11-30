@@ -497,10 +497,23 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	if event.Action != tea.MouseActionPress || event.Button != tea.MouseButtonLeft {
-		return m, nil
-	}
+	// The sidebar is the shell's module switcher: a click activates the
+	// entry under the pointer, and the wheel cycles modules like
+	// tab/shift+tab — the same keyboard parity the rest of the shell keeps.
 	if event.X < sidebar.Width && event.Y >= 1 {
+		if event.Action == tea.MouseActionPress {
+			switch event.Button {
+			case tea.MouseButtonWheelUp:
+				updated, cmd := m.setActive(m.cycle(-1))
+				return updated, cmd
+			case tea.MouseButtonWheelDown:
+				updated, cmd := m.setActive(m.cycle(1))
+				return updated, cmd
+			}
+		}
+		if event.Action != tea.MouseActionPress || event.Button != tea.MouseButtonLeft {
+			return m, nil
+		}
 		if id, ok := m.sidebar.SelectAtRow(event.Y - 1); ok {
 			updated, cmd := m.setActive(id)
 			return updated, cmd

@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/format"
@@ -241,7 +242,8 @@ func newStorage(lister core.StorageLister, th theme.Theme, interval time.Duratio
 // MOUNT column absorbs whatever is left (60 fixed + 7 gutter cells).
 // SIZE/USED/AVAIL need 10 cells: format.Bytes renders "100.0 GiB",
 // and a narrower column would clip the unit off every filesystem
-// larger than 100 GiB.
+// larger than 100 GiB. The numeric columns are right-aligned so their
+// digits line up and quantities are comparable at a glance.
 func fsColumnsFor(width int) []table.Column {
 	mount := width - 60 - 7
 	if mount < 8 {
@@ -251,16 +253,17 @@ func fsColumnsFor(width int) []table.Column {
 		{Title: "DEVICE", Width: 16},
 		{Title: "MOUNT", Width: mount},
 		{Title: "FSTYPE", Width: 8},
-		{Title: "SIZE", Width: 10},
-		{Title: "USED", Width: 10},
-		{Title: "AVAIL", Width: 10},
-		{Title: "USE%", Width: 6},
+		{Title: rightCell("SIZE", 10), Width: 10},
+		{Title: rightCell("USED", 10), Width: 10},
+		{Title: rightCell("AVAIL", 10), Width: 10},
+		{Title: rightCell("USE%", 6), Width: 6},
 	}
 }
 
 // diskColumnsFor lays out the disks table for a given width; the
 // MODEL column absorbs what is left, floored at its nominal 24 cells
-// (46 fixed + 6 gutter cells).
+// (46 fixed + 6 gutter cells). The numeric columns share the
+// filesystems view's right alignment.
 func diskColumnsFor(width int) []table.Column {
 	model := width - 46 - 6
 	if model < 24 {
@@ -269,10 +272,10 @@ func diskColumnsFor(width int) []table.Column {
 	return []table.Column{
 		{Title: "NAME", Width: 10},
 		{Title: "MODEL", Width: model},
-		{Title: "SIZE", Width: 10},
-		{Title: "PARTS", Width: 6},
-		{Title: "READS", Width: 10},
-		{Title: "WRITES", Width: 10},
+		{Title: rightCell("SIZE", 10), Width: 10},
+		{Title: rightCell("PARTS", 6), Width: 6},
+		{Title: rightCell("READS", 10), Width: 10},
+		{Title: rightCell("WRITES", 10), Width: 10},
 	}
 }
 
@@ -373,6 +376,16 @@ func (s *storage) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		return s, nil, true
 	}
 
+	// esc first clears an applied filter; a second esc then falls through
+	// to the shell (which pops a pushed detail, or does nothing at the
+	// module level). Closing the input itself keeps the filter applied,
+	// so clearing is an explicit second step instead of a silent loss.
+	if msg.String() == "esc" && strings.TrimSpace(s.filter.Value()) != "" {
+		s.filter.SetValue("")
+		s.reapply()
+		return s, nil, true
+	}
+
 	if s.view == storageDisks {
 		switch {
 		case key.Matches(msg, s.keys.SortName):
@@ -411,15 +424,38 @@ func (s *storage) claimNav(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 	return s, cmd, true
 }
 
-// UpdateMouse lets a left press select the clicked table row: the
-// exact parity of the up/down keys. Clicks outside the table fall
-// through to the shell.
+// UpdateMouse handles the wheel and left clicks on the table. The wheel
+// moves the selection by tableWheelStep rows, clamped at both ends — the
+// exact navigation the arrow keys offer — and a left press selects the
+// clicked row, the same parity. Events over the sidebar or header carry
+// negative coordinates and fall through to the shell.
 func (s *storage) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 	event := tea.MouseEvent(msg)
-	if event.Action != tea.MouseActionPress || event.Button != tea.MouseButtonLeft {
+	if event.X < 0 || event.Y < 0 {
+		return s, nil, false
+	}
+	if event.Action != tea.MouseActionPress {
 		return s, nil, false
 	}
 	if s.lastWidth <= 0 {
+		return s, nil, false
+	}
+	switch event.Button {
+	case tea.MouseButtonWheelUp, tea.MouseButtonWheelDown:
+		// The table owns the header (row 0) plus its viewport rows; the
+		// filter and status lines below it keep their own rows, so a
+		// wheel there falls through.
+		if event.Y > s.table.Height() {
+			return s, nil, false
+		}
+		if event.Button == tea.MouseButtonWheelUp {
+			s.scrollRows(-tableWheelStep)
+		} else {
+			s.scrollRows(tableWheelStep)
+		}
+		return s, nil, true
+	}
+	if event.Button != tea.MouseButtonLeft {
 		return s, nil, false
 	}
 	row, ok := tableRowAt(s.table, s.columnsFor(s.lastWidth), event.X, event.Y)
@@ -429,12 +465,18 @@ func (s *storage) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 	// Move by the delta instead of SetCursor: the widget's SetCursor
 	// recomputes the window around the new cursor, while the move methods
 	// keep the visible window stable.
-	if delta := row - s.table.Cursor(); delta > 0 {
-		s.table.MoveDown(delta)
-	} else if delta < 0 {
-		s.table.MoveUp(-delta)
-	}
+	s.scrollRows(row - s.table.Cursor())
 	return s, nil, true
+}
+
+// scrollRows moves the table selection by delta rows; the widget clamps
+// at both ends.
+func (s *storage) scrollRows(delta int) {
+	if delta < 0 {
+		s.table.MoveUp(-delta)
+		return
+	}
+	s.table.MoveDown(delta)
 }
 
 // toggleView swaps the rendered half of the last round: `d` between
@@ -627,20 +669,102 @@ func usePctColor(pct float64, th theme.Theme) lipgloss.Color {
 	}
 }
 
-// usePctCell renders one USE% cell: df's integer display — the raw
-// percentage rounded UP to the next integer (coreutils df.c), 0
-// staying 0 — colored by threshold. In non-TTY contexts lipgloss
-// degrades the color to plain text, so tests see "45%".
-func usePctCell(pct float64, th theme.Theme) string {
+// usePctCell renders one USE% cell as PLAIN text: df's integer display —
+// the raw percentage rounded UP to the next integer (coreutils df.c), 0
+// staying 0. It must stay plain: bubbles/table v1.0.0 truncates every
+// cell with runewidth.Truncate, which counts escape runes as display
+// width, so a pre-styled value is cut mid-sequence and the unterminated
+// CSI corrupts the following line. paintUsePct adds the threshold color
+// to the rendered table instead.
+func usePctCell(pct float64) string {
 	value := int(math.Ceil(pct))
-	return lipgloss.NewStyle().Foreground(usePctColor(pct, th)).Render(fmt.Sprintf("%d%%", value))
+	return fmt.Sprintf("%d%%", value)
+}
+
+// rightCell pads value to width display cells on the left so numeric
+// columns align on their digits; values wider than the column are
+// clipped and keep their leftmost characters. It is used only for plain
+// cell values (see usePctCell for why styled values must not reach the
+// table widget).
+func rightCell(value string, width int) string {
+	value = clip(value, width)
+	if pad := width - lipgloss.Width(value); pad > 0 {
+		return strings.Repeat(" ", pad) + value
+	}
+	return value
+}
+
+// paintUsePct colorizes the USE% values of a rendered filesystems table:
+// the column start is derived from the column widths, the cell's plain
+// value is read back from the rendered line, and only the value glyphs
+// get a foreground color. The selected row's background survives because
+// the value is closed with a foreground-only reset (SGR 39), not a full
+// style reset. Color is picked from the displayed integer — the same
+// rounded-up value the user reads — so a row showing 70% never renders
+// in the success tone. In a no-color profile lipgloss emits no escape
+// and the plain text passes through unchanged.
+func paintUsePct(rendered string, cols []table.Column, th theme.Theme) string {
+	if len(cols) == 0 {
+		return rendered
+	}
+	start := 0
+	for _, col := range cols[:len(cols)-1] {
+		start += col.Width + 1 // one-cell right gutter per Cell style
+	}
+	cellWidth := cols[len(cols)-1].Width
+	lines := strings.Split(rendered, "\n")
+	for i := 1; i < len(lines); i++ {
+		span := ansi.Cut(lines[i], start, start+cellWidth)
+		label := strings.TrimSpace(ansi.Strip(span))
+		pct, ok := parseUsePct(label)
+		if !ok {
+			continue
+		}
+		prefix, ok := foregroundSGR(usePctColor(pct, th))
+		if !ok {
+			continue
+		}
+		painted := strings.Replace(span, label, prefix+label+"\x1b[39m", 1)
+		lines[i] = ansi.Cut(lines[i], 0, start) + painted +
+			ansi.Cut(lines[i], start+cellWidth, lipgloss.Width(lines[i]))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// parseUsePct reads a rendered USE% label back into its displayed
+// percentage ("66%" -> 66).
+func parseUsePct(label string) (float64, bool) {
+	number, ok := strings.CutSuffix(label, "%")
+	if !ok {
+		return 0, false
+	}
+	value, err := strconv.Atoi(number)
+	if err != nil {
+		return 0, false
+	}
+	return float64(value), true
+}
+
+// foregroundSGR extracts the opening SGR sequence lipgloss emits for a
+// foreground color, without its trailing reset, so a value can be
+// painted inside an already-styled line. It reports false in a no-color
+// profile, where painting is unnecessary.
+func foregroundSGR(color lipgloss.Color) (string, bool) {
+	const probe = "x"
+	rendered := lipgloss.NewStyle().Foreground(color).Render(probe)
+	i := strings.Index(rendered, probe)
+	if i <= 0 {
+		return "", false
+	}
+	return rendered[:i], true
 }
 
 // fsRowsFor renders the displayed filesystems as table rows clipped
 // to their column widths so alignment never breaks on long mount
 // points (the file systems view renders df's SIZE/USED/AVAIL as
-// format.Bytes and USE% as df's rounded-up integer).
-func fsRowsFor(parts []core.Partition, width int, th theme.Theme) []table.Row {
+// format.Bytes and USE% as df's rounded-up integer). Values stay plain;
+// View colorizes USE% after the widget renders (paintUsePct).
+func fsRowsFor(parts []core.Partition, width int) []table.Row {
 	cols := fsColumnsFor(width)
 	rows := make([]table.Row, 0, len(parts))
 	for _, part := range parts {
@@ -648,16 +772,17 @@ func fsRowsFor(parts []core.Partition, width int, th theme.Theme) []table.Row {
 			clip(part.Device, cols[0].Width),
 			clip(part.Mount, cols[1].Width),
 			clip(part.FSType, cols[2].Width),
-			clip(format.Bytes(part.Total), cols[3].Width),
-			clip(format.Bytes(part.Used), cols[4].Width),
-			clip(format.Bytes(part.Avail), cols[5].Width),
-			usePctCell(part.UsedPct, th),
+			rightCell(format.Bytes(part.Total), cols[3].Width),
+			rightCell(format.Bytes(part.Used), cols[4].Width),
+			rightCell(format.Bytes(part.Avail), cols[5].Width),
+			rightCell(usePctCell(part.UsedPct), cols[6].Width),
 		})
 	}
 	return rows
 }
 
-// diskRowsFor renders the displayed disks as table rows, clipped.
+// diskRowsFor renders the displayed disks as table rows, clipped, with
+// the numeric columns right-aligned.
 func diskRowsFor(disks []core.Disk, width int) []table.Row {
 	cols := diskColumnsFor(width)
 	rows := make([]table.Row, 0, len(disks))
@@ -665,10 +790,10 @@ func diskRowsFor(disks []core.Disk, width int) []table.Row {
 		rows = append(rows, table.Row{
 			clip(disk.Name, cols[0].Width),
 			clip(disk.Model, cols[1].Width),
-			clip(format.Bytes(disk.SizeBytes), cols[2].Width),
-			clip(strconv.Itoa(len(disk.Partitions)), cols[3].Width),
-			clip(strconv.FormatUint(disk.Reads, 10), cols[4].Width),
-			clip(strconv.FormatUint(disk.Writes, 10), cols[5].Width),
+			rightCell(format.Bytes(disk.SizeBytes), cols[2].Width),
+			rightCell(strconv.Itoa(len(disk.Partitions)), cols[3].Width),
+			rightCell(strconv.FormatUint(disk.Reads, 10), cols[4].Width),
+			rightCell(strconv.FormatUint(disk.Writes, 10), cols[5].Width),
 		})
 	}
 	return rows
@@ -705,7 +830,19 @@ func (s *storage) View(width, height int) string {
 	muted := lipgloss.NewStyle().Foreground(s.theme.Muted)
 	danger := lipgloss.NewStyle().Foreground(s.theme.Danger)
 
-	lines := []string{s.table.View()}
+	tableView := s.table.View()
+	loaded, rowCount := s.fsLoaded, len(s.fsView)
+	if s.view == storageDisks {
+		loaded, rowCount = s.disksLoaded, len(s.diskView)
+	}
+	if loaded && rowCount == 0 && body > 1 {
+		tableView = emptyTableView(tableView, body, s.emptyMessage(), width, muted)
+	}
+	if s.view == storageFilesystems {
+		tableView = paintUsePct(tableView, s.columnsFor(width), s.theme)
+	}
+
+	lines := []string{tableView}
 	if s.filtering {
 		lines = append(lines, s.filter.View())
 	}
@@ -719,12 +856,28 @@ func (s *storage) View(width, height int) string {
 	return strings.Join(lines, "\n")
 }
 
+// emptyMessage names why the active view is empty: no round listed
+// anything, or the active filter kept none.
+func (s *storage) emptyMessage() string {
+	query := strings.TrimSpace(s.filter.Value())
+	if s.view == storageDisks {
+		if query != "" {
+			return fmt.Sprintf("no disks match %q", query)
+		}
+		return "no disks collected"
+	}
+	if query != "" {
+		return fmt.Sprintf("no filesystems match %q", query)
+	}
+	return "no filesystems collected"
+}
+
 // rowsFor renders the active view's rows.
 func (s *storage) rowsFor(width int) []table.Row {
 	if s.view == storageDisks {
 		return diskRowsFor(s.diskView, width)
 	}
-	return fsRowsFor(s.fsView, width, s.theme)
+	return fsRowsFor(s.fsView, width)
 }
 
 // statusLine composes the one-line footer: the ACTIVE view's

@@ -7,8 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/bubbles/table"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
@@ -209,9 +212,11 @@ func TestStorageUsePctColorThresholds(t *testing.T) {
 
 // TestStorageUsePctCellRendersDfInteger pins df's display convention:
 // the raw percentage rounded UP to the next integer (coreutils df.c),
-// 0 staying 0 — 44.85 renders as "45%", 99.9 as "100%".
+// 0 staying 0 — 44.85 renders as "45%", 99.9 as "100%" — and that the
+// cell handed to the table widget stays plain text (styled cells are
+// corrupted by bubbles/table's truncation; paintUsePct colors the
+// rendered line instead).
 func TestStorageUsePctCellRendersDfInteger(t *testing.T) {
-	th := theme.Dark()
 	tests := []struct {
 		pct  float64
 		want string
@@ -222,8 +227,11 @@ func TestStorageUsePctCellRendersDfInteger(t *testing.T) {
 		{80.0, "80%"},
 	}
 	for _, tt := range tests {
-		if cell := usePctCell(tt.pct, th); !strings.Contains(cell, tt.want) {
+		if cell := usePctCell(tt.pct); !strings.Contains(cell, tt.want) {
 			t.Errorf("usePctCell(%v) = %q, want it to display %q", tt.pct, cell, tt.want)
+		}
+		if strings.ContainsRune(usePctCell(tt.pct), '\x1b') {
+			t.Errorf("usePctCell(%v) = %q, want plain text", tt.pct, usePctCell(tt.pct))
 		}
 	}
 }
@@ -584,5 +592,218 @@ func TestStorageClickSelectsRow(t *testing.T) {
 	}
 	if s.table.Cursor() != cursor {
 		t.Errorf("header press moved the cursor to %d, want %d", s.table.Cursor(), cursor)
+	}
+}
+
+// TestStorageWheelMovesSelection pins the mouse-navigation parity with the
+// arrow keys: one wheel notch moves exactly one row, clamped at both ends.
+// Wheel events over the sidebar carry negative local coordinates, and a
+// notch below the table (filter/status lines) falls through to the shell.
+func TestStorageWheelMovesSelection(t *testing.T) {
+	s := newStorageScreen(t, &fakeStorageLister{filesystems: fsFixture, disks: diskFixture})
+	s.View(100, 24)
+
+	cases := []struct {
+		name   string
+		button tea.MouseButton
+		want   int
+	}{
+		{"wheel down steps one row", tea.MouseButtonWheelDown, 1},
+		{"second notch steps one more", tea.MouseButtonWheelDown, 2},
+		{"wheel up steps back one", tea.MouseButtonWheelUp, 1},
+	}
+	for _, tc := range cases {
+		updated, cmd, handled := s.UpdateMouse(mousePress(tc.button, 2, 2))
+		s = updated.(*storage)
+		if !handled || cmd != nil {
+			t.Fatalf("%s: handled=%v cmd=%v, want claimed without a command", tc.name, handled, cmd)
+		}
+		if s.table.Cursor() != tc.want {
+			t.Errorf("%s: cursor = %d, want %d", tc.name, s.table.Cursor(), tc.want)
+		}
+	}
+
+	// Both ends clamp instead of wrapping.
+	s.table.SetCursor(len(s.fsView) - 1)
+	updated, _, _ := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, 2))
+	s = updated.(*storage)
+	if got, want := s.table.Cursor(), len(s.fsView)-1; got != want {
+		t.Errorf("wheel down at the end: cursor = %d, want %d", got, want)
+	}
+	s.table.SetCursor(0)
+	updated, _, _ = s.UpdateMouse(mousePress(tea.MouseButtonWheelUp, 2, 2))
+	s = updated.(*storage)
+	if s.table.Cursor() != 0 {
+		t.Errorf("wheel up at the start: cursor = %d, want 0", s.table.Cursor())
+	}
+
+	// Over the sidebar the shell owns the event.
+	if _, _, handled := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, -1, 2)); handled {
+		t.Error("wheel over the sidebar must fall through to the shell")
+	}
+	// Below the table the filter and status lines keep their own rows.
+	for _, y := range []int{s.table.Height() + 1, 23} {
+		if _, _, handled := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, y)); handled {
+			t.Errorf("wheel over row %d (outside the table) must fall through", y)
+		}
+	}
+
+	// The disks view gets the same wheel.
+	updated, _, _ = s.UpdateKey(keyMsg("d"))
+	s = updated.(*storage)
+	s.View(100, 24)
+	updated, _, handled := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, 2))
+	s = updated.(*storage)
+	if !handled || s.table.Cursor() != 1 {
+		t.Errorf("disks wheel: handled=%v cursor=%d, want handled on row 1", handled, s.table.Cursor())
+	}
+}
+
+// TestStorageEscClearsAppliedFilter pins the two-step esc: the first esc
+// closes the filter input and keeps the query applied (rows stay narrowed),
+// the second clears the query and restores the full listing. With no filter,
+// esc falls through to the shell.
+func TestStorageEscClearsAppliedFilter(t *testing.T) {
+	s := newStorageScreen(t, &fakeStorageLister{filesystems: fsFixture, disks: diskFixture})
+	if _, _, handled := s.UpdateKey(keyMsg("/")); !handled || !s.filtering {
+		t.Fatal("filter mode did not open")
+	}
+	for _, r := range "boot" {
+		s.UpdateKey(keyMsg(string(r)))
+	}
+	if got := fsMounts(s.fsView); !slices.Equal(got, []string{"/boot"}) {
+		t.Fatalf("filter 'boot': %v", got)
+	}
+
+	// First esc closes the input, keeping the filter applied.
+	if _, _, handled := s.UpdateKey(tea.KeyMsg{Type: tea.KeyEsc}); !handled || s.filtering {
+		t.Fatal("esc must close filter mode")
+	}
+	if got := fsMounts(s.fsView); !slices.Equal(got, []string{"/boot"}) {
+		t.Fatalf("closed filter must keep rows applied: %v", got)
+	}
+
+	// Second esc clears the query and restores every row.
+	updated, _, handled := s.UpdateKey(tea.KeyMsg{Type: tea.KeyEsc})
+	s = updated.(*storage)
+	if !handled {
+		t.Fatal("esc must clear an applied filter")
+	}
+	if s.filter.Value() != "" {
+		t.Errorf("filter value = %q, want empty", s.filter.Value())
+	}
+	if got := len(s.fsView); got != len(fsFixture) {
+		t.Errorf("cleared filter left %d rows, want %d", got, len(fsFixture))
+	}
+
+	// No filter: esc belongs to the shell (stack pop / back).
+	if _, _, handled := s.UpdateKey(tea.KeyMsg{Type: tea.KeyEsc}); handled {
+		t.Error("esc with no filter must fall through to the shell")
+	}
+}
+
+// TestStorageEmptyState pins the per-view empty message: a filter that
+// keeps no row says so instead of leaving a blank table with only the
+// header.
+func TestStorageEmptyState(t *testing.T) {
+	s := newStorageScreen(t, &fakeStorageLister{filesystems: fsFixture, disks: diskFixture})
+	s.UpdateKey(keyMsg("/"))
+	for _, r := range "zzz" {
+		s.UpdateKey(keyMsg(string(r)))
+	}
+	s.UpdateKey(tea.KeyMsg{Type: tea.KeyEsc})
+
+	if out := s.View(100, 24); !strings.Contains(out, `no filesystems match "zzz"`) {
+		t.Errorf("empty filesystems filter must explain the empty table:\n%s", out)
+	}
+
+	updated, _, _ := s.UpdateKey(keyMsg("d"))
+	s = updated.(*storage)
+	if out := s.View(100, 24); !strings.Contains(out, `no disks match "zzz"`) {
+		t.Errorf("empty disks filter must explain the empty table:\n%s", out)
+	}
+
+	// A healthy round with no rows collects into the same empty state
+	// instead of a bare header.
+	empty := newStorageScreen(t, &fakeStorageLister{})
+	if out := empty.View(100, 24); !strings.Contains(out, "no filesystems collected") {
+		t.Errorf("empty round must explain the empty table:\n%s", out)
+	}
+}
+
+// TestStorageTableCellsArePlain is the regression guard for the ANSI cell
+// corruption: bubbles/table v1.0.0 truncates cell values with
+// runewidth.Truncate, which counts escape runes as display width; a styled
+// cell is cut mid-sequence and its unterminated CSI swallows the leading
+// cells of the following rendered line (rows overlaying the sidebar and
+// stale rows surviving a clear). Only plain values may reach the widget.
+func TestStorageTableCellsArePlain(t *testing.T) {
+	check := func(name string, rows []table.Row) {
+		t.Helper()
+		for i, row := range rows {
+			for j, cell := range row {
+				if strings.ContainsRune(cell, '\x1b') {
+					t.Errorf("%s row %d cell %d carries an escape: %q", name, i, j, cell)
+				}
+			}
+		}
+	}
+	check("filesystems", fsRowsFor(fsFixture, 100))
+	check("disks", diskRowsFor(diskFixture, 100))
+	for _, cols := range [][]table.Column{fsColumnsFor(100), diskColumnsFor(100)} {
+		for _, col := range cols {
+			if strings.ContainsRune(col.Title, '\x1b') {
+				t.Errorf("column title %q must stay plain", col.Title)
+			}
+		}
+	}
+}
+
+// TestStorageUsePctColorPaintedWithoutChangingWidth pins the render-time
+// colorization: the USE% value gets the threshold color while the pane's
+// visible geometry is untouched (a styled cell would otherwise shift or
+// corrupt the following line), and in the no-color profile the painter is a
+// no-op.
+func TestStorageUsePctColorPaintedWithoutChangingWidth(t *testing.T) {
+	s := newStorageScreen(t, &fakeStorageLister{filesystems: fsFixture, disks: diskFixture})
+	s.View(100, 24)
+	rendered := s.table.View()
+	cols := fsColumnsFor(100)
+
+	// The plain profile (TestMain sets NO_COLOR) passes the table through.
+	if got := paintUsePct(rendered, cols, s.theme); got != rendered {
+		t.Errorf("no-color painting changed the table:\n%q", got)
+	}
+
+	old := lipgloss.DefaultRenderer().ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(old)
+
+	painted := paintUsePct(rendered, cols, s.theme)
+	if ansi.Strip(painted) != ansi.Strip(rendered) {
+		t.Errorf("painting changed the visible text:\nplain:   %q\npainted: %q",
+			ansi.Strip(rendered), ansi.Strip(painted))
+	}
+	for _, line := range strings.Split(painted, "\n") {
+		if got, want := lipgloss.Width(line), 100; got != want {
+			t.Errorf("painted line width = %d, want %d: %q", got, want, line)
+		}
+	}
+	th := s.theme
+	for _, want := range []struct {
+		pct  float64
+		text string
+	}{
+		{99, "99%"}, // fixture /boot: danger
+		{80, "80%"}, // fixture /home: warning
+		{20, "20%"}, // fixture /: success
+	} {
+		prefix, ok := foregroundSGR(usePctColor(want.pct, th))
+		if !ok {
+			t.Fatalf("no SGR emitted for %v%%", want.pct)
+		}
+		if !strings.Contains(painted, prefix+want.text) {
+			t.Errorf("painted table missing the %s value in its threshold color", want.text)
+		}
 	}
 }
