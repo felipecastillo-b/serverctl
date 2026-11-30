@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.10.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.10.0) (2026-11-30).**
+**Current release: [v0.11.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.11.0) (2026-11-30).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -14,7 +14,11 @@ the services panel with mouse-wheel scrolling, a color-coded health summary,
 empty states, and sort-to-top selection; v0.10.0 improved the logs panel with
 a shared keyboard/mouse selection cursor, one-row-per-notch wheel navigation,
 explicit follow pause/resume, paused-position and no-match status, and
-idle-round render caching. This document
+idle-round render caching; v0.11.0 fixed the storage panel: rows no longer
+overlay the sidebar, fast module switches leave no stale content, usage
+quantities are right-aligned and threshold-colored, empty views explain
+themselves, and the table and module sidebar scroll with the mouse wheel.
+This document
 covers what
 is delivered, how work flows, the live bug queue, and the proposed milestones
 ahead. Everything under "Proposed milestones" is a proposal — the maintainer
@@ -32,7 +36,7 @@ prunes, splits, or reorders.
 ### Release policy (0.x)
 
 - Bug-fix-only batches tag patch releases: `v0.7.1`, `v0.7.2`, ...
-- The first new feature or visible change bumps MINOR: `v0.10.0`.
+- The first new feature or visible change bumps MINOR: `v0.11.0`.
 - Docs-only changes ride along with the next release and do not need a tag.
 - Tags are annotated (`serverctl vX.Y.Z — summary`); the release workflow
   publishes automatically on tag push.
@@ -117,6 +121,13 @@ one-row-per-notch wheel navigation, explicit follow pause/resume,
 paused-position and no-match status, and idle-round render caching
 ([#88](https://github.com/felipecastillo-b/serverctl/issues/88),
 [#89](https://github.com/felipecastillo-b/serverctl/pull/89)).
+**v0.11.0** — storage panel: fixed table rendering that overlaid the
+sidebar and stale-screen ghosting after fast module switches, restored
+threshold-colored `USE%` with right-aligned quantities, added per-view empty
+states and `esc` filter clearing, and added mouse-wheel navigation for the
+table and the module sidebar
+([#91](https://github.com/felipecastillo-b/serverctl/issues/91),
+[#92](https://github.com/felipecastillo-b/serverctl/pull/92)).
 
 ### Released versions
 
@@ -135,6 +146,7 @@ paused-position and no-match status, and idle-round render caching
 | [`v0.8.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.8.0) | 2026-11-23 | Processes readability: pane-wide aligned table, empty states, sort-to-top selection, one-row wheel scrolling |
 | [`v0.9.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.9.0) | 2026-11-25 | Services readability: one-row wheel scrolling, color-coded health summary, empty states, sort-to-top selection |
 | [`v0.10.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.10.0) | 2026-11-30 | Logs panel: keyboard/mouse selection, one-row wheel navigation, explicit follow, idle-round render caching |
+| [`v0.11.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.11.0) | 2026-11-30 | Storage panel: fixed sidebar overlay and stale-screen ghosting, right-aligned threshold-colored usage, empty states, wheel navigation for table and sidebar |
 
 ### Shipped modules
 
