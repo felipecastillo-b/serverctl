@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
@@ -36,6 +37,10 @@ const (
 
 // logTimeLayout is the per-line timestamp format of the log view.
 const logTimeLayout = "Jan 02 15:04:05"
+
+// logWheelStep is how many entries one wheel notch moves: one, the exact
+// step the arrow keys take, so the wheel and the keyboard never disagree.
+const logWheelStep = 1
 
 // logsTickMsg re-arms one round of the follow cadence.
 type logsTickMsg struct{}
@@ -98,21 +103,25 @@ func (k *logsKeys) apply(overrides map[string]string) error {
 	return nil
 }
 
-// hints returns the bindings in help-overlay order; the two navigation
+// hints returns the bindings in help-overlay order; the navigation
 // bindings between follow and enter are built-in and fixed.
 func (k *logsKeys) hints() []key.Binding {
 	return []key.Binding{
 		k.Filter,
 		k.Follow,
-		key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "scroll")),
+		key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "select")),
 		key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "page")),
+		key.NewBinding(key.WithKeys("home", "end"), key.WithHelp("home/end", "first/last")),
 		k.Enter,
 	}
 }
 
 // logs is the journal tail screen: the live log view collected through
 // the JournalReader port with follow/pause scrolling and a
-// client-side filter over unit and message.
+// client-side filter over unit and message. Every line is a selectable
+// entry, shared by the keyboard (arrows, page, home/end then enter) and
+// the mouse (wheel and click), so the two input paths never disagree
+// (ARCHITECTURE.md §6's parity rule).
 //
 // Logs keeps no stale-age bookkeeping, deliberately: the buffer is a
 // tail of historical entries that carry their own timestamp in every
@@ -131,15 +140,31 @@ type logs struct {
 
 	entries []core.JournalEntry // consumed buffer, oldest first
 	view    []core.JournalEntry // filtered slice backing the viewport
+	lines   []string            // rendered lines parallel to view, priority-colored
+	plain   []string            // uncolored lines parallel to view, for the selection bar
 	vp      viewport.Model
+
+	// selected is the index into view the keyboard and mouse act on.
+	// It is 0 while the view is empty and otherwise always in range;
+	// following pins it to the newest entry.
+	selected int
+	// dirty marks the viewport content stale after the buffer, filter,
+	// selection or width changed. View recomposes once per change
+	// instead of re-formatting the whole buffer on every follow tick.
+	dirty bool
+	// lastWidth is the width the current content was composed for; a
+	// resize changes both the selection bar and the clip edge.
+	lastWidth int
 
 	filter    textinput.Model
 	filtering bool
 
-	// follow keeps the newest line in sight; scrolling up pauses it
-	// and f resumes (ARCHITECTURE.md §3's "follow" is the module's
-	// whole point, so the state is explicit, not inferred from the
-	// scroll offset).
+	// follow keeps the newest line in sight; moving up pauses it and f
+	// resumes (ARCHITECTURE.md §3's "follow" is the module's whole
+	// point, so the state is explicit, not inferred from the scroll
+	// offset). Reaching the newest entry with the arrows or wheel does
+	// not resume it: f is the single toggle, so the mode never changes
+	// behind the user's back.
 	follow bool
 
 	cursor string // newest consumed journal cursor, "" until one lands
@@ -171,27 +196,22 @@ func newLogs(reader core.JournalReader, th theme.Theme, interval time.Duration,
 	filter.CharLimit = 64
 	filter.Width = 30
 
-	// The viewport is this screen's §9 rationale in one component:
-	// a growing, scrollable log window is what viewports are for.
+	// The viewport is this screen's §9 rationale in one component: a
+	// growing, scrollable log window is what viewports are for. The
+	// screen owns navigation and selection; the viewport only renders
+	// the composed content, so its own key and wheel maps stay unused.
 	vp := viewport.New(80, 10)
-	vp.KeyMap = viewport.KeyMap{
-		PageDown:     key.NewBinding(key.WithKeys("pgdown")),
-		PageUp:       key.NewBinding(key.WithKeys("pgup")),
-		HalfPageUp:   key.NewBinding(key.WithKeys("ctrl+u")),
-		HalfPageDown: key.NewBinding(key.WithKeys("ctrl+d")),
-		Down:         key.NewBinding(key.WithKeys("down")),
-		Up:           key.NewBinding(key.WithKeys("up")),
-	}
 
 	keys := defaultLogsKeys()
 	_ = keys.apply(overrides)
 
 	return &logs{
-		reader: reader,
-		theme:  th,
-		vp:     vp,
-		filter: filter,
-		keys:   keys,
+		reader:    reader,
+		theme:     th,
+		vp:        vp,
+		filter:    filter,
+		keys:      keys,
+		lastWidth: -1,
 		// A log tail starts at the bottom and stays there until the
 		// user scrolls away.
 		follow:   true,
@@ -248,7 +268,9 @@ func (s *logs) followUp() tea.Cmd {
 // Update stores journal rounds and re-arms the follow cadence. The
 // shell's global RefreshMsg (the 2 s cadence of the dashboard and
 // processes screens) is deliberately ignored: Logs follows on its own
-// 1 s cadence (ARCHITECTURE.md §3).
+// 1 s cadence (ARCHITECTURE.md §3). An idle round (nothing new since
+// the last cursor) returns before re-deriving the filtered view and
+// its rendered cache, so a quiet journal costs the tick alone.
 func (s *logs) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case logsTickMsg:
@@ -266,15 +288,38 @@ func (s *logs) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		}
 		s.collectErr = nil
 		s.loaded = true
-		s.entries = append(s.entries, msg.entries...)
-		if excess := len(s.entries) - logsBufferCap; excess > 0 {
-			// A live tail keeps the newest window: trim the oldest.
-			s.entries = s.entries[excess:]
-		}
 		s.cursor = msg.cursor
-		s.refill()
+		if len(msg.entries) == 0 {
+			// Nothing new: the buffer, the filter and the selection
+			// are unchanged, so the cached render stays valid.
+			return s, nil
+		}
+		s.append(msg.entries)
 	}
 	return s, nil
+}
+
+// append consumes one journal round: it keeps the selection on the
+// same entry while paused, trims the oldest lines at the cap, and
+// re-derives the view once for the whole round.
+func (s *logs) append(entries []core.JournalEntry) {
+	anchor, anchored := s.anchorEntry()
+	s.entries = append(s.entries, entries...)
+	if excess := len(s.entries) - logsBufferCap; excess > 0 {
+		// A live tail keeps the newest window: trim the oldest.
+		s.entries = s.entries[excess:]
+	}
+	s.rebuild(anchor, anchored)
+}
+
+// anchorEntry captures the entry under the cursor before a buffer or
+// filter change. Following has no stable anchor: it always wants the
+// newest entry.
+func (s *logs) anchorEntry() (core.JournalEntry, bool) {
+	if s.follow || s.selected < 0 || s.selected >= len(s.view) {
+		return core.JournalEntry{}, false
+	}
+	return s.view[s.selected], true
 }
 
 // UpdateKey applies the screen's keymap, which shadows the global one
@@ -288,9 +333,10 @@ func (s *logs) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 			s.filter.Blur()
 			return s, nil, true
 		}
+		anchor, anchored := s.anchorEntry()
 		var cmd tea.Cmd
 		s.filter, cmd = s.filter.Update(msg)
-		s.refill()
+		s.rebuild(anchor, anchored)
 		return s, cmd, true
 	}
 
@@ -300,38 +346,97 @@ func (s *logs) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		s.filter.Focus()
 		return s, nil, true
 	case key.Matches(msg, s.keys.Follow):
-		s.follow = !s.follow
+		s.toggleFollow()
 		return s, nil, true
 	case key.Matches(msg, s.keys.Enter):
-		return s, s.openFocused(), true
-	default:
-		// Only the navigation keys the viewport actually consumes are
-		// claimed; every other key falls through to the global keymap
-		// (q quits, ? helps, tab cycles — ARCHITECTURE.md §6 shadowing
-		// is per-key, not wholesale).
-		km := s.vp.KeyMap
-		if !key.Matches(msg, km.PageDown, km.PageUp, km.HalfPageUp, km.HalfPageDown, km.Down, km.Up) {
-			return s, nil, false
-		}
-		var cmd tea.Cmd
-		s.vp, cmd = s.vp.Update(msg)
-		// Scrolling toward older lines pauses following: the newest
-		// line is no longer what the user is reading.
-		if key.Matches(msg, km.PageUp, km.HalfPageUp, km.Up) {
-			s.follow = false
-		}
-		return s, cmd, true
+		return s, s.openSelected(), true
 	}
+
+	// Only the navigation keys the screen actually consumes are
+	// claimed; every other key falls through to the global keymap
+	// (q quits, ? helps, tab cycles — ARCHITECTURE.md §6 shadowing is
+	// per-key, not wholesale).
+	if delta, ok := s.navStep(msg); ok {
+		s.moveSelection(delta)
+		return s, nil, true
+	}
+	return s, nil, false
+}
+
+// navStep maps a built-in navigation key to a selection delta. The
+// keys are fixed per ARCHITECTURE.md §6, exactly like the table
+// screens' arrows, pages and home/end.
+func (s *logs) navStep(msg tea.KeyMsg) (int, bool) {
+	switch msg.String() {
+	case "up":
+		return -1, true
+	case "down":
+		return 1, true
+	case "pgup":
+		return -s.pageSize(), true
+	case "pgdown":
+		return s.pageSize(), true
+	case "ctrl+u":
+		return -s.halfPageSize(), true
+	case "ctrl+d":
+		return s.halfPageSize(), true
+	case "home":
+		return -len(s.view), true
+	case "end":
+		return len(s.view), true
+	}
+	return 0, false
+}
+
+// pageSize is one viewport page of entries.
+func (s *logs) pageSize() int {
+	if s.vp.Height > 0 {
+		return s.vp.Height
+	}
+	return 1
+}
+
+// halfPageSize is half a viewport page, floored at one entry.
+func (s *logs) halfPageSize() int {
+	return max(1, s.pageSize()/2)
+}
+
+// moveSelection moves the cursor by delta entries, clamped at both
+// ends. Moving toward older lines pauses following; moving back to the
+// newest does not resume it, because f is the explicit toggle.
+func (s *logs) moveSelection(delta int) {
+	if delta < 0 {
+		s.follow = false
+	}
+	if len(s.view) == 0 || delta == 0 {
+		return
+	}
+	before := s.selected
+	s.selected = clampInt(s.selected+delta, 0, len(s.view)-1)
+	if s.selected != before {
+		s.dirty = true
+	}
+}
+
+// toggleFollow flips the explicit follow mode; enabling it jumps the
+// selection and the window to the newest entry.
+func (s *logs) toggleFollow() {
+	s.follow = !s.follow
+	if s.follow && len(s.view) > 0 {
+		s.selected = len(s.view) - 1
+	}
+	s.dirty = true
 }
 
 // UpdateMouse handles the wheel and left clicks inside the viewport.
 // Events the shell delivers for the sidebar or the header carry negative
 // coordinates, and events outside the pane the viewport rendered (its
 // width while set, its height after a View) are ignored, so they fall
-// through to the shell. The wheel scrolls like the navigation keys: up
-// pauses following, down never resumes it. A left press opens the detail
-// of the clicked entry; a press on the status line or past the entries is
-// swallowed without a command.
+// through to the shell. One wheel notch moves the selection exactly one
+// entry, the same step the arrow keys take; wheel-up pauses following
+// and wheel-down never resumes it. A left press selects the clicked
+// entry and opens its detail; a press on the status line or past the
+// entries is swallowed without a command.
 func (s *logs) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 	if msg.X < 0 || msg.Y < 0 {
 		return s, nil, false
@@ -348,43 +453,35 @@ func (s *logs) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 
 	switch msg.Button {
 	case tea.MouseButtonWheelUp:
-		var cmd tea.Cmd
-		s.vp, cmd = s.vp.Update(msg)
-		s.follow = false
-		return s, cmd, true
+		s.moveSelection(-logWheelStep)
+		return s, nil, true
 	case tea.MouseButtonWheelDown:
-		var cmd tea.Cmd
-		s.vp, cmd = s.vp.Update(msg)
-		return s, cmd, true
+		s.moveSelection(logWheelStep)
+		return s, nil, true
 	case tea.MouseButtonLeft:
 		index := s.vp.YOffset + msg.Y
 		if index < 0 || index >= len(s.view) {
 			return s, nil, true
 		}
+		s.selected = index
 		s.follow = false
-		return s, s.entryDetail(index), true
+		s.dirty = true
+		return s, s.entryDetail(s.view[index]), true
 	}
 	return s, nil, false
 }
 
-// openFocused opens the detail of the bottom visible entry: the keyboard
-// counterpart of clicking a line — scroll the wanted line to the bottom of
-// the pane, then press enter. Following is left alone: the opened entry is
-// the one the user is reading either way.
-func (s *logs) openFocused() tea.Cmd {
-	if len(s.view) == 0 {
+// openSelected opens the detail of the cursor entry: the keyboard
+// counterpart of clicking a line.
+func (s *logs) openSelected() tea.Cmd {
+	if s.selected < 0 || s.selected >= len(s.view) {
 		return nil
 	}
-	index := s.vp.YOffset + s.vp.Height - 1
-	if index >= len(s.view) {
-		index = len(s.view) - 1
-	}
-	return s.entryDetail(index)
+	return s.entryDetail(s.view[s.selected])
 }
 
-// entryDetail emits the static detail for the view entry at index.
-func (s *logs) entryDetail(index int) tea.Cmd {
-	entry := s.view[index]
+// entryDetail emits the static detail for one entry.
+func (s *logs) entryDetail(entry core.JournalEntry) tea.Cmd {
 	title := "Log entry"
 	if entry.Unit != "" {
 		title += " · " + entry.Unit
@@ -393,7 +490,7 @@ func (s *logs) entryDetail(index int) tea.Cmd {
 		{"Time", entry.Time.Format("2006-01-02 15:04:05")},
 		{"Unit", entry.Unit},
 		{"Priority", fmt.Sprintf("%d %s", entry.Priority, logPriorityName(entry.Priority))},
-		{"Message", strings.ReplaceAll(entry.Message, "\n", " ")},
+		{"Message", singleLine(entry.Message)},
 	}
 	lines := renderDetailFields(fields)
 	return func() tea.Msg {
@@ -424,11 +521,59 @@ func logPriorityName(p int) string {
 	return "unknown"
 }
 
-// refill re-derives the viewport's content from the buffer and the
-// filter.
-func (s *logs) refill() {
+// singleLine flattens a message to the one display line the list
+// renders, so embedded newlines, carriage returns and tabs can never
+// shift the rows the selection and the click hit-test index.
+func singleLine(message string) string {
+	if !strings.ContainsAny(message, "\r\n\t") {
+		return message
+	}
+	return strings.NewReplacer("\r", " ", "\n", " ", "\t", " ").Replace(message)
+}
+
+// rebuild re-derives the filtered view and its rendered cache from the
+// buffer and the filter. A paused selection keeps its entry when that
+// entry is still visible; following always lands on the newest entry;
+// any other change clamps the cursor to the new bounds.
+func (s *logs) rebuild(anchor core.JournalEntry, anchored bool) {
 	s.view = s.filterEntries()
-	s.vp.SetContent(strings.Join(s.logLines(), "\n"))
+	switch {
+	case s.follow:
+		s.selected = len(s.view) - 1
+	case anchored:
+		if index := slices.Index(s.view, anchor); index >= 0 {
+			s.selected = index
+		}
+	}
+	if len(s.view) == 0 {
+		s.selected = 0
+	} else {
+		s.selected = clampInt(s.selected, 0, len(s.view)-1)
+	}
+	s.renderLines()
+	s.dirty = true
+}
+
+// renderLines caches both the priority-colored render and the plain
+// text of every view entry, so cursor movement only recomposes the
+// viewport string instead of re-formatting the whole buffer.
+func (s *logs) renderLines() {
+	danger := lipgloss.NewStyle().Foreground(s.theme.Danger)
+	warning := lipgloss.NewStyle().Foreground(s.theme.Warning)
+	s.plain = make([]string, len(s.view))
+	s.lines = make([]string, len(s.view))
+	for i, e := range s.view {
+		line := e.Time.Format(logTimeLayout) + " · " + e.Unit + " · " + singleLine(e.Message)
+		s.plain[i] = line
+		switch {
+		case e.Priority <= 3:
+			s.lines[i] = danger.Render(line)
+		case e.Priority == 4:
+			s.lines[i] = warning.Render(line)
+		default:
+			s.lines[i] = line
+		}
+	}
 }
 
 // filterEntries narrows the buffer to entries whose unit or message
@@ -451,25 +596,76 @@ func (s *logs) filterEntries() []core.JournalEntry {
 	return out
 }
 
-// logLines renders the view as `Jan 02 15:04:05 · unit · message`
-// lines, colored by syslog priority: err and worse (0–3) danger,
-// warning (4) the warning role, everything else plain.
-func (s *logs) logLines() []string {
-	danger := lipgloss.NewStyle().Foreground(s.theme.Danger)
-	warning := lipgloss.NewStyle().Foreground(s.theme.Warning)
-	out := make([]string, len(s.view))
-	for i, e := range s.view {
-		line := fmt.Sprintf("%s · %s · %s", e.Time.Format(logTimeLayout), e.Unit, e.Message)
-		switch {
-		case e.Priority <= 3:
-			out[i] = danger.Render(line)
-		case e.Priority == 4:
-			out[i] = warning.Render(line)
-		default:
-			out[i] = line
+// content composes the viewport string: the cached colored lines with
+// the selected row painted as a full-width bar, matching the table
+// screens' selected-row style.
+func (s *logs) content() string {
+	if len(s.lines) == 0 {
+		return ""
+	}
+	size := len(s.lines) - 1
+	for _, line := range s.lines {
+		size += len(line)
+	}
+	var b strings.Builder
+	b.Grow(size)
+	for i, line := range s.lines {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		if i == s.selected {
+			b.WriteString(s.selectedLine(s.plain[i]))
+			continue
+		}
+		b.WriteString(line)
+	}
+	return b.String()
+}
+
+// selectedLine paints one plain entry as the full-width selection bar.
+// Truncating and padding before styling keeps the background running to
+// the pane edge without letting the style escape the viewport clip.
+func (s *logs) selectedLine(line string) string {
+	if width := s.vp.Width; width > 0 {
+		line = ansi.Truncate(line, width, "…")
+		if pad := width - ansi.StringWidth(line); pad > 0 {
+			line += strings.Repeat(" ", pad)
 		}
 	}
-	return out
+	return lipgloss.NewStyle().
+		Foreground(s.theme.Background).
+		Background(s.theme.Primary).
+		Render(line)
+}
+
+// placeSelection anchors the viewport window on the selection: following
+// pins the bottom, a paused cursor scrolls into view only when it leaves
+// the pane.
+func (s *logs) placeSelection() {
+	if len(s.view) == 0 {
+		s.vp.GotoTop()
+		return
+	}
+	if s.follow {
+		s.vp.GotoBottom()
+		return
+	}
+	height := s.vp.Height
+	if height <= 0 {
+		return
+	}
+	if s.selected < s.vp.YOffset {
+		s.vp.YOffset = s.selected
+	}
+	if s.selected >= s.vp.YOffset+height {
+		s.vp.YOffset = s.selected - height + 1
+	}
+	if maxOffset := len(s.view) - height; s.vp.YOffset > maxOffset {
+		s.vp.YOffset = maxOffset
+	}
+	if s.vp.YOffset < 0 {
+		s.vp.YOffset = 0
+	}
 }
 
 // Title implements Screen.
@@ -482,6 +678,8 @@ func (s *logs) Hints() []key.Binding {
 }
 
 // View renders the log viewport with a filter line and a status line.
+// Content is recomposed only when the buffer, filter, selection or
+// width changed; the follow loop's idle rounds cost nothing here.
 func (s *logs) View(width, height int) string {
 	body := height - 1 // status line
 	if s.filtering {
@@ -493,12 +691,12 @@ func (s *logs) View(width, height int) string {
 	if body > 0 {
 		s.vp.Height = body
 	}
-	// Following keeps the newest line in sight on every render; a
-	// paused viewport keeps its offset — SetContent preserves YOffset
-	// when content grows, so pauses survive new arrivals.
-	if s.follow {
-		s.vp.GotoBottom()
+	if s.dirty || s.vp.Width != s.lastWidth {
+		s.lastWidth = s.vp.Width
+		s.vp.SetContent(s.content())
+		s.dirty = false
 	}
+	s.placeSelection()
 
 	muted := lipgloss.NewStyle().Foreground(s.theme.Muted)
 	danger := lipgloss.NewStyle().Foreground(s.theme.Danger)
@@ -521,10 +719,10 @@ func (s *logs) View(width, height int) string {
 // the error alone, no stale-age fragment: the buffer is a tail of
 // historical entries that carry their own timestamps, so aging them
 // would misdescribe them (the struct comment documents the call) —
-// else the line summary with the follow state, the active filter and
-// — for a genuinely empty buffer — journald's unprivileged visibility
-// explained (a filter that matches nothing is the user's own doing
-// and gets no hint; core.JournalEntry documents the access model).
+// else the line summary with the follow state and the paused cursor's
+// position, the active filter, and — for a genuinely empty buffer —
+// journald's unprivileged visibility explained (a filter that matches
+// nothing is the user's own doing and names the query instead).
 func (s *logs) statusLine(muted, danger lipgloss.Style) string {
 	if s.collectErr != nil {
 		return danger.Render(fmt.Sprintf("n/a (%v)", s.collectErr))
@@ -537,11 +735,26 @@ func (s *logs) statusLine(muted, danger lipgloss.Style) string {
 		followState = "following"
 	}
 	parts := []string{fmt.Sprintf("%d lines · %s", len(s.view), followState)}
+	if !s.follow && len(s.view) > 0 {
+		parts = append(parts, fmt.Sprintf("line %d/%d", s.selected+1, len(s.view)))
+	}
 	if q := strings.TrimSpace(s.filter.Value()); q != "" {
 		parts = append(parts, fmt.Sprintf("filter %q", q))
+		if len(s.view) == 0 {
+			parts = append(parts, fmt.Sprintf("no entries match %q", q))
+		}
 	}
 	if len(s.entries) == 0 {
 		parts = append(parts, "no entries — system-wide journal needs systemd-journal group membership")
 	}
 	return muted.Render(strings.Join(parts, " · "))
+}
+
+// clampInt bounds v to [low, high]; high below low means the empty
+// range, whose only sensible value is low.
+func clampInt(v, low, high int) int {
+	if high < low {
+		return low
+	}
+	return min(high, max(low, v))
 }
