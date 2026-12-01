@@ -674,7 +674,10 @@ func TestNetworkClickSelectsRow(t *testing.T) {
 			t.Fatalf("%s: precondition cursor = %d, want 0", view, s.table.Cursor())
 		}
 
-		updated, cmd, handled := s.UpdateMouse(mousePress(tea.MouseButtonLeft, 2, 2))
+		// Row 3 of the content pane: the switcher owns row 0, the table
+		// header row 1, and the first data row row 2 — so row 3 is the
+		// second row of the listing.
+		updated, cmd, handled := s.UpdateMouse(mousePress(tea.MouseButtonLeft, 2, 3))
 		s = updated.(*network)
 		if !handled {
 			t.Fatalf("%s: a left press on a table row must be claimed", view)
@@ -693,13 +696,251 @@ func TestNetworkClickSelectsRow(t *testing.T) {
 		s = updated.(*network)
 	}
 
-	cursor := s.table.Cursor()
-	updated, cmd, handled := s.UpdateMouse(mousePress(tea.MouseButtonLeft, 2, 0))
-	s = updated.(*network)
-	if handled || cmd != nil {
-		t.Errorf("header press: handled=%v cmd=%v, want unclaimed without a command", handled, cmd)
+	// The switcher and the table header are not rows: both presses stay
+	// unclaimed and leave the cursor alone.
+	for _, y := range []int{0, 1} {
+		cursor := s.table.Cursor()
+		updated, cmd, handled := s.UpdateMouse(mousePress(tea.MouseButtonLeft, 2, y))
+		s = updated.(*network)
+		if handled || cmd != nil {
+			t.Errorf("press at y=%d: handled=%v cmd=%v, want unclaimed without a command", y, handled, cmd)
+		}
+		if s.table.Cursor() != cursor {
+			t.Errorf("press at y=%d moved the cursor to %d, want %d", y, s.table.Cursor(), cursor)
+		}
 	}
-	if s.table.Cursor() != cursor {
-		t.Errorf("header press moved the cursor to %d, want %d", s.table.Cursor(), cursor)
+}
+
+// TestNetworkWheelScrollsSelection pins the §6 mouse parity: one wheel
+// notch moves the table selection one row, exactly like the line keys,
+// clamped at both ends, in every view.
+func TestNetworkWheelScrollsSelection(t *testing.T) {
+	s := newNetworkScreen(t,
+		&fakeNetLister{ifaces: netFixture},
+		&fakeSockLister{listeners: portsFixture, conns: connsFixture})
+
+	for i, view := range []string{"interfaces", "ports", "connections"} {
+		if i > 0 {
+			updated, _, _ := s.UpdateKey(keyMsg("v"))
+			s = updated.(*network)
+		}
+		s.View(100, 24)
+		if s.table.Cursor() != 0 {
+			t.Fatalf("%s: precondition cursor = %d, want 0", view, s.table.Cursor())
+		}
+
+		updated, cmd, handled := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, 2))
+		s = updated.(*network)
+		if !handled || cmd != nil {
+			t.Fatalf("%s: wheel down over the table: handled=%v cmd=%v", view, handled, cmd)
+		}
+		if s.table.Cursor() != 1 {
+			t.Errorf("%s: one wheel notch must step one row, cursor = %d", view, s.table.Cursor())
+		}
+
+		updated, _, _ = s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, 2))
+		s = updated.(*network)
+		if s.table.Cursor() != 2 {
+			t.Errorf("%s: second notch must step one more row, cursor = %d", view, s.table.Cursor())
+		}
+
+		updated, _, _ = s.UpdateMouse(mousePress(tea.MouseButtonWheelUp, 2, 2))
+		s = updated.(*network)
+		if s.table.Cursor() != 1 {
+			t.Errorf("%s: wheel up must step back one row, cursor = %d", view, s.table.Cursor())
+		}
+	}
+
+	// At the top the wheel clamps instead of wrapping.
+	for range 5 {
+		updated, _, _ := s.UpdateMouse(mousePress(tea.MouseButtonWheelUp, 2, 2))
+		s = updated.(*network)
+	}
+	if s.table.Cursor() != 0 {
+		t.Errorf("wheel up at the top must clamp, cursor = %d", s.table.Cursor())
+	}
+
+	// The view switcher row and the status line below the table are not
+	// the table: the wheel there falls through to the shell.
+	updated, _, handled := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, 0))
+	s = updated.(*network)
+	if handled || s.table.Cursor() != 0 {
+		t.Errorf("wheel over the view bar: handled=%v cursor=%d, want unclaimed and 0", handled, s.table.Cursor())
+	}
+	updated, _, handled = s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, s.table.Height()+2))
+	s = updated.(*network)
+	if handled || s.table.Cursor() != 0 {
+		t.Errorf("wheel over the status line: handled=%v cursor=%d, want unclaimed and 0", handled, s.table.Cursor())
+	}
+}
+
+// TestNetworkViewBarMarksActiveView pins the visible answer to "which
+// view am I looking at": one tab per listing, exactly one carrying the
+// active marker, and the marker following the v cycle.
+func TestNetworkViewBarMarksActiveView(t *testing.T) {
+	s := newNetworkScreen(t,
+		&fakeNetLister{ifaces: netFixture},
+		&fakeSockLister{listeners: portsFixture, conns: connsFixture})
+
+	views := []string{"Interfaces", "Ports", "Connections"}
+	for i, active := range views {
+		view := s.View(100, 24)
+		for _, label := range views {
+			if !strings.Contains(view, label) {
+				t.Errorf("%s view: switcher missing tab %q:\n%s", active, label, view)
+			}
+		}
+		if got := strings.Count(view, "▸"); got != 1 {
+			t.Errorf("%s view: %d active markers, want exactly one:\n%s", active, got, view)
+		}
+		if !strings.Contains(view, "▸ "+active) {
+			t.Errorf("%s view: active marker is not on its tab:\n%s", active, view)
+		}
+		if !strings.Contains(view, "v next view") {
+			t.Errorf("%s view: switcher must advertise the cycle key:\n%s", active, view)
+		}
+		if i < len(views)-1 {
+			updated, _, _ := s.UpdateKey(keyMsg("v"))
+			s = updated.(*network)
+		}
+	}
+}
+
+// TestNetworkViewBarUsesConfiguredCycleKey pins that the switcher hint
+// follows the screen_keys override instead of hardcoding v.
+func TestNetworkViewBarUsesConfiguredCycleKey(t *testing.T) {
+	s := newNetworkScreenWith(t,
+		&fakeNetLister{ifaces: netFixture},
+		&fakeSockLister{listeners: portsFixture, conns: connsFixture},
+		map[string]string{"cycle_view": "V"})
+
+	view := s.View(100, 24)
+	if !strings.Contains(view, "V next view") {
+		t.Errorf("switcher must show the configured key:\n%s", view)
+	}
+	if strings.Contains(view, "v next view") {
+		t.Errorf("switcher must not keep the default key after a rebind:\n%s", view)
+	}
+}
+
+// TestNetworkViewBarKeepsActiveTabOnNarrowWidth pins the responsive
+// fallback: when the full switcher cannot fit, the active view stays
+// visible instead of being clipped away with the trailing tabs.
+func TestNetworkViewBarKeepsActiveTabOnNarrowWidth(t *testing.T) {
+	s := newNetworkScreen(t,
+		&fakeNetLister{ifaces: netFixture},
+		&fakeSockLister{listeners: portsFixture, conns: connsFixture})
+
+	// Two cycles land on the last tab, the one the full bar would clip.
+	s.UpdateKey(keyMsg("v"))
+	s.UpdateKey(keyMsg("v"))
+	view := s.View(20, 12)
+	if !strings.Contains(view, "▸ Connections") {
+		t.Errorf("narrow view must keep the active tab visible:\n%s", view)
+	}
+}
+
+// TestNetworkEmptyStatesExplainThemselves pins the per-view empty
+// state: an empty round, and a filter that keeps no row, each explain
+// why the table has no data.
+func TestNetworkEmptyStatesExplainThemselves(t *testing.T) {
+	s := newNetworkScreen(t, &fakeNetLister{}, &fakeSockLister{})
+
+	wants := []string{
+		"no interfaces collected",
+		"no ports collected",
+		"no connections collected",
+	}
+	for i, want := range wants {
+		view := s.View(100, 24)
+		if !strings.Contains(view, want) {
+			t.Errorf("view %d: missing empty message %q:\n%s", i, want, view)
+		}
+		if i < len(wants)-1 {
+			updated, _, _ := s.UpdateKey(keyMsg("v"))
+			s = updated.(*network)
+		}
+	}
+
+	// A no-match filter gets its own message, naming the query.
+	s.UpdateKey(keyMsg("/"))
+	for _, r := range "zzz" {
+		s.UpdateKey(keyMsg(string(r)))
+	}
+	if view := s.View(100, 24); !strings.Contains(view, `no connections match "zzz"`) {
+		t.Errorf("filtered empty view must name the query:\n%s", view)
+	}
+}
+
+// TestNetworkEscClearsFilter pins the two-step esc story shared with the
+// storage screen: the first esc closes the input and keeps the applied
+// filter, the second clears it.
+func TestNetworkEscClearsFilter(t *testing.T) {
+	s := newNetworkScreen(t, &fakeNetLister{ifaces: netFixture}, &fakeSockLister{})
+
+	s.UpdateKey(keyMsg("/"))
+	for _, r := range "eth" {
+		s.UpdateKey(keyMsg(string(r)))
+	}
+	if got := ifaceNames(s.ifaceView); !slices.Equal(got, []string{"eth0"}) {
+		t.Fatalf("filter 'eth': %v", got)
+	}
+
+	if _, _, handled := s.UpdateKey(tea.KeyMsg{Type: tea.KeyEsc}); !handled || s.filtering {
+		t.Fatal("first esc must close filter mode")
+	}
+	if got := ifaceNames(s.ifaceView); !slices.Equal(got, []string{"eth0"}) {
+		t.Fatalf("closing the input must keep the applied filter: %v", got)
+	}
+
+	if _, _, handled := s.UpdateKey(tea.KeyMsg{Type: tea.KeyEsc}); !handled {
+		t.Fatal("second esc must clear the applied filter")
+	}
+	if s.filter.Value() != "" {
+		t.Errorf("filter value = %q, want empty", s.filter.Value())
+	}
+	if got := len(s.ifaceView); got != len(netFixture) {
+		t.Errorf("cleared filter must restore every row, got %d", got)
+	}
+}
+
+// TestNetworkSortLandsOnFirstRow pins the v0.9 readability rule the
+// other table screens follow: changing the sort puts the new first row
+// under the cursor, so a deep cursor never hides the order it asked
+// for.
+func TestNetworkSortLandsOnFirstRow(t *testing.T) {
+	s := newNetworkScreen(t,
+		&fakeNetLister{ifaces: netFixture},
+		&fakeSockLister{listeners: portsFixture, conns: connsFixture})
+	s.View(100, 24)
+
+	// Interfaces: move deep, then sort by rx/s.
+	s.UpdateKey(keyMsg("down"))
+	s.UpdateKey(keyMsg("down"))
+	if s.table.Cursor() == 0 {
+		t.Fatal("interfaces: precondition cursor must be off the first row")
+	}
+	s.UpdateKey(keyMsg("r"))
+	if s.table.Cursor() != 0 {
+		t.Errorf("interfaces sort: cursor = %d, want the new first row", s.table.Cursor())
+	}
+
+	// Ports.
+	s.UpdateKey(keyMsg("v"))
+	s.View(100, 24)
+	s.UpdateKey(keyMsg("down"))
+	s.UpdateKey(keyMsg("down"))
+	s.UpdateKey(keyMsg("p"))
+	if s.table.Cursor() != 0 {
+		t.Errorf("ports sort: cursor = %d, want the new first row", s.table.Cursor())
+	}
+
+	// Connections.
+	s.UpdateKey(keyMsg("v"))
+	s.View(100, 24)
+	s.UpdateKey(keyMsg("down"))
+	s.UpdateKey(keyMsg("s"))
+	if s.table.Cursor() != 0 {
+		t.Errorf("connections sort: cursor = %d, want the new first row", s.table.Cursor())
 	}
 }
