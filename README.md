@@ -12,7 +12,7 @@ One SSH session, one binary: dashboard, processes, services and journal, storage
 network, packages, sessions and containers. Read-only by default, with every
 mutation whitelisted, confirmed, polkit-gated and audited.
 
-**Status:** [v0.13.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.13.0)
+**Status:** [v0.14.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.0)
 (2026-12-01) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
 [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
@@ -66,6 +66,7 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 ## Features
 
 - Host identity: `user@host` in the header, right-aligned and dropped cleanly on narrow terminals
+- Dashboard attention panel: failed units, filesystems at or above 85%, load over core capacity and recent failed SSH attempts, with `enter` jumping to the owning module
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
 - Process list with sort/filter, mouse-wheel navigation, confirmed signal actions, and drill-down details
 - systemd services (start/stop/restart via D-Bus) with mouse-wheel navigation, a journal log viewer with keyboard/mouse selection and multi-line entry details, and drill-down details
@@ -102,6 +103,7 @@ intervals:               # per-chain self-tick cadences, in seconds
   services: 5
   logs: 1
   storage: 30
+  attention: 30
   network.interfaces: 2
   network.sockets: 5
   packages: 30
