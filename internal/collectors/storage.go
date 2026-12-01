@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 )
@@ -135,13 +136,51 @@ func (s System) Filesystems() ([]core.Partition, error) {
 	if !s.IsLive() {
 		return parts, nil
 	}
-	return enrichUsage(parts, func(mount string) (syscall.Statfs_t, error) {
+	return enrichUsage(parts, statfsWithTimeout), nil
+}
+
+// statfsTimeout bounds one statfs call. A stale NFS/CIFS mount can block
+// the syscall for minutes; the Storage screen and the dashboard
+// attention round must degrade that row to zeros instead of freezing.
+const statfsTimeout = 2 * time.Second
+
+// statfsWithTimeout runs statfs for one mount with the bounded-call
+// helper. A timed-out row keeps its zeros (enrichUsage's failed-statfs
+// policy); the abandoned goroutine exits when the kernel returns.
+func statfsWithTimeout(mount string) (syscall.Statfs_t, error) {
+	return withTimeout(statfsTimeout, func() (syscall.Statfs_t, error) {
 		var st syscall.Statfs_t
 		if err := syscall.Statfs(mount, &st); err != nil {
 			return st, err
 		}
 		return st, nil
-	}), nil
+	})
+}
+
+// withTimeout runs fn on its own goroutine and abandons it after
+// timeout. The result channel is buffered so a late answer drains and
+// exits instead of leaking on the send. Callers that can degrade their
+// work use this for blocking syscalls and library calls with no
+// context support.
+func withTimeout[T any](timeout time.Duration, fn func() (T, error)) (T, error) {
+	type result struct {
+		value T
+		err   error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		value, err := fn()
+		ch <- result{value: value, err: err}
+	}()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case r := <-ch:
+		return r.value, r.err
+	case <-timer.C:
+		var zero T
+		return zero, fmt.Errorf("timed out after %s", timeout)
+	}
 }
 
 // enrichUsage fills the usage columns of every mount row through

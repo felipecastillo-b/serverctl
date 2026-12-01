@@ -27,16 +27,16 @@ func (d *dashboard) attentionBlock(width int) []string {
 	if note != "" {
 		head += "  " + note
 	}
-	if !showValues {
-		return []string{head}
-	}
 
+	// The load row comes from the live snapshot, not from the slow
+	// sources: render it even when every slow source failed, so a
+	// degraded round still shows the one value it can trust.
 	items := d.attentionItems()
 	if len(items) == 0 {
-		if len(d.attention.errs) == 0 {
-			return []string{head + "  " + success.Render("all clear")}
+		if !showValues || len(d.attention.errs) > 0 {
+			return []string{head}
 		}
-		return []string{head}
+		return []string{head + "  " + success.Render("all clear")}
 	}
 
 	titleW := 0

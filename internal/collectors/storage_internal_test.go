@@ -3,8 +3,10 @@ package collectors
 import (
 	"errors"
 	"math"
+	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 )
@@ -185,5 +187,34 @@ func TestPartitionPattern(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestWithTimeoutReturnsFastResult pins the bounded-call happy path.
+func TestWithTimeoutReturnsFastResult(t *testing.T) {
+	got, err := withTimeout(50*time.Millisecond, func() (int, error) {
+		return 7, nil
+	})
+	if err != nil || got != 7 {
+		t.Fatalf("withTimeout() = %d, %v; want 7, nil", got, err)
+	}
+}
+
+// TestWithTimeoutReturnsTimeoutError pins the blocked-call path: a
+// statfs on a stale network mount must degrade its row instead of
+// freezing the Storage screen or the attention round.
+func TestWithTimeoutReturnsTimeoutError(t *testing.T) {
+	release := make(chan struct{})
+	defer close(release)
+
+	_, err := withTimeout(10*time.Millisecond, func() (int, error) {
+		<-release
+		return 7, nil
+	})
+	if err == nil {
+		t.Fatal("a blocked call must time out")
+	}
+	if !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("timeout error = %q", err)
 	}
 }
