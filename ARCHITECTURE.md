@@ -52,6 +52,7 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 | Module | Data source | Refresh cadence |
 |--------|-------------|-----------------|
 | Dashboard / overview | Aggregated CPU, memory, load, uptime, kernel, hardware | 2 s default (config `refresh_seconds`) |
+| Attention panel (dashboard) | Failed `.service` units, filesystems, failed SSH attempts; load and core count from the dashboard snapshot | 30 s default (config `intervals.attention`) |
 | Processes | `/proc/<pid>/` | 2 s default (config `refresh_seconds`) |
 | Services | systemd D-Bus API (`ListUnits`) | 5 s default (config `intervals.services`) |
 | Logs | journal via `sdjournal` | follow, 1 s default (config `intervals.logs`) |
@@ -65,7 +66,7 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 | Sensors | `/sys/class/hwmon` | each dashboard round (`refresh_seconds`) |
 | System info | `/proc/cpuinfo`, `uname`, DMI sysfs | each dashboard round (`refresh_seconds`) |
 
-Dashboard and Processes ride the shell-wide `refresh_seconds` ticker; every other chain is self-ticked with its own default, and the config file's `intervals` section overrides any of them (per-key merge in seconds, minimum 1).
+Dashboard and Processes ride the shell-wide `refresh_seconds` ticker; every other chain is self-ticked with its own default, and the config file's `intervals` section overrides any of them (per-key merge in seconds, minimum 1). The attention panel is the dashboard's own slow chain: units, filesystems and SSH attempts refresh on `intervals.attention` (30 s default) and the chain dies when the dashboard is left, while the load row reads the live 2 s snapshot instead of waiting for the slow round.
 
 Sensors arrive pre-ordered by dashboard usefulness (CPU headline temps first, unknown chips last); the Sensors collector owns the ordering, and the Dashboard renders its slice unmodified.
 
@@ -170,6 +171,7 @@ type ContainerList struct {
 - Each module collects via a `tea.Cmd` with a per-module ticker (configurable interval); collection is async and cancellable on screen switch or quit — the UI never blocks on I/O.
 - Results arrive as typed messages (e.g., `ProcessesUpdatedMsg`, `ActionResultMsg`) routed by the root model to the owning screen.
 - Panels render explicit loading, error and stale states: the muted loading state covers a first round, the CPU panel says `measuring…` until its second sample supplies a baseline, and a failed round keeps the last good data on screen while the panel's status note carries the round error plus the age of that data (`stale 45s`), clearing both on the next good round; a failed collection degrades one panel, never the program.
+- The dashboard attention chain applies the same rules per source: a failed units, filesystems or SSH round keeps that source's last good rows under its error and stale age while the other categories keep rendering; a good source moves to the new round. The load row is derived from the live snapshot, so a slow source never freezes it.
 
 ## 6. Navigation & input
 
@@ -180,9 +182,10 @@ type ContainerList struct {
 - Global keymap (quit, palette, help, sidebar focus) is shadowed by the active screen's keymap (sort, filter, signal).
 - Command palette jumps to any module by fuzzy name (keyboard-only, like the help overlay) and lists context process actions (TERM, KILL, HUP) for the selected process; the shell owns a root confirmation for those actions and the action layer audits every signal outcome. It also lists Start/Stop/Restart for the selected unit: start is direct (not destructive), while stop and restart use the same root confirmation, and the action layer audits the outcome. The help overlay lists every binding active in the current context.
 - Mouse: cell-motion events hit-tested against registered zones (sidebar items, table rows, log lines, buttons). A left click on a sidebar entry switches modules and the wheel over the sidebar cycles them like `tab`/`shift+tab`; table screens scroll their selection one row per wheel notch, the same step the arrow keys take.
+- Dashboard attention panel: while it has an actionable row, it shadows the global up/down/select bindings — `↑/↓` (or `k`/`j`, and any `keys` override) select; `enter` jumps to the owning module, Services for failed units, Storage for filesystems, Users for failed SSH attempts, clearing the screen stack and focusing the target's attention data; a left click selects the clicked row and the wheel moves one row per notch. The informational load row is not selectable, and with no actionable row every key and event falls through, so a healthy dashboard keeps the sidebar's old keyboard and mouse behavior.
 - Parity rule: **every mouse action has a keyboard equivalent**; all bindings are configurable via the config file.
 - Screen-local action bindings are configurable per screen through the `screen_keys` section, e.g. `screen_keys: {processes: {kill: K}}`; unknown screen or action names fail before the TUI starts, and absent actions keep the screen's built-in defaults. Configurable screens and actions: processes (enter, term, kill, sort_cpu, sort_mem, sort_pid, sort_name, filter), services (enter, filter, start, stop, restart, sort_name, sort_active), logs (filter, follow, enter), storage (toggle_view, filter, sort_use, sort_mount, sort_size, sort_name), network (cycle_view, filter, sort_name, sort_rx, sort_tx, sort_port, sort_state, sort_local), users (cycle_view), containers (filter, sort_name, sort_state, sort_image, sort_uptime, clear_filter).
-- Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in and NOT configurable through `screen_keys` in this milestone; only the action names above can be rebound.
+- Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in and NOT configurable through `screen_keys` in this milestone; only the action names above can be rebound. The dashboard attention selection is driven by the global `keys.up`, `keys.down` and `keys.select` bindings, so global overrides apply there.
 
 ## 7. Security model
 
