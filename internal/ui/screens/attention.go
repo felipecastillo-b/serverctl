@@ -28,7 +28,30 @@ const (
 	// attentionPreviewMax caps each category's preview at three items;
 	// the rest collapse into +N so the strip stays compact.
 	attentionPreviewMax = 3
+	// attentionCollectionTimeout bounds one attention round. A blocked
+	// source (a hung bus call, a stale network mount) must degrade to a
+	// per-source error instead of leaving the panel on collecting...
+	// forever.
+	attentionCollectionTimeout = 10 * time.Second
 )
+
+// attentionSource identifies one independently collected category.
+type attentionSource int
+
+const (
+	attentionUnitsSource attentionSource = iota
+	attentionFilesystemsSource
+	attentionSSHSource
+)
+
+// attentionSourceResult is one source's contribution to a round.
+type attentionSourceResult struct {
+	source      attentionSource
+	units       []core.Service
+	filesystems []core.Partition
+	attempts    []core.SSHAttempt
+	err         error
+}
 
 // The per-source keys of attentionDataMsg.errs and the last-good maps.
 const (
@@ -131,23 +154,92 @@ func (d *dashboard) tickAttention() tea.Cmd {
 // snapshot already owns them and the load row reads that live state.
 func (d *dashboard) collectAttention() tea.Cmd {
 	return func() tea.Msg {
-		msg := attentionDataMsg{errs: map[string]error{}}
-		if units, err := d.sys.Units(); err != nil {
-			msg.errs[attentionSourceUnits] = err
-		} else {
-			msg.units = units
+		return collectAttentionRound(
+			d.sys.Units, d.sys.Filesystems, d.sys.Attempts,
+			attentionCollectionTimeout,
+		)
+	}
+}
+
+// collectAttentionRound runs the three sources concurrently and bounds
+// the whole round. A source that does not answer before the timeout is
+// reported as a timeout error while the completed categories still ride
+// back, so one hung call can never leave the panel collecting forever.
+// The source goroutines send into a buffered channel, so a late answer
+// after the round returned drains and exits instead of blocking.
+func collectAttentionRound(
+	unitsFn func() ([]core.Service, error),
+	filesystemsFn func() ([]core.Partition, error),
+	attemptsFn func() ([]core.SSHAttempt, error),
+	timeout time.Duration,
+) attentionDataMsg {
+	if timeout <= 0 {
+		timeout = attentionCollectionTimeout
+	}
+
+	msg := attentionDataMsg{errs: map[string]error{}}
+	results := make(chan attentionSourceResult, 3)
+	go func() {
+		units, err := unitsFn()
+		results <- attentionSourceResult{source: attentionUnitsSource, units: units, err: err}
+	}()
+	go func() {
+		filesystems, err := filesystemsFn()
+		results <- attentionSourceResult{source: attentionFilesystemsSource, filesystems: filesystems, err: err}
+	}()
+	go func() {
+		attempts, err := attemptsFn()
+		results <- attentionSourceResult{source: attentionSSHSource, attempts: attempts, err: err}
+	}()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	completed := map[attentionSource]bool{}
+	for len(completed) < 3 {
+		select {
+		case result := <-results:
+			if completed[result.source] {
+				continue
+			}
+			completed[result.source] = true
+			if result.err != nil {
+				msg.errs[attentionSourceKey(result.source)] = result.err
+				continue
+			}
+			switch result.source {
+			case attentionUnitsSource:
+				msg.units = result.units
+			case attentionFilesystemsSource:
+				msg.filesystems = result.filesystems
+			case attentionSSHSource:
+				msg.failedAttempts = recentFailedAttempts(result.attempts, time.Now())
+			}
+		case <-timer.C:
+			for _, source := range []attentionSource{
+				attentionUnitsSource, attentionFilesystemsSource, attentionSSHSource,
+			} {
+				if !completed[source] {
+					msg.errs[attentionSourceKey(source)] = fmt.Errorf(
+						"timed out after %s", timeout)
+				}
+			}
+			return msg
 		}
-		if filesystems, err := d.sys.Filesystems(); err != nil {
-			msg.errs[attentionSourceFilesystems] = err
-		} else {
-			msg.filesystems = filesystems
-		}
-		if attempts, err := d.sys.Attempts(); err != nil {
-			msg.errs[attentionSourceSSH] = err
-		} else {
-			msg.failedAttempts = recentFailedAttempts(attempts, time.Now())
-		}
-		return msg
+	}
+	return msg
+}
+
+// attentionSourceKey maps a source to its attentionDataMsg.errs key.
+func attentionSourceKey(source attentionSource) string {
+	switch source {
+	case attentionUnitsSource:
+		return attentionSourceUnits
+	case attentionFilesystemsSource:
+		return attentionSourceFilesystems
+	case attentionSSHSource:
+		return attentionSourceSSH
+	default:
+		return ""
 	}
 }
 

@@ -118,3 +118,29 @@ func TestAttentionFirstRoundErrorHasNoStaleNote(t *testing.T) {
 		t.Errorf("a source with no last good round must not claim a stale age:\n%s", view)
 	}
 }
+
+// TestAttentionBlockRendersLoadRowWhenSlowSourcesFail pins the degraded
+// error state: when every slow source failed on the first round, the
+// panel must still render the live load row instead of hiding it behind
+// the error note.
+func TestAttentionBlockRendersLoadRowWhenSlowSourcesFail(t *testing.T) {
+	d := attentionDashboard()
+	d.attention.loaded = true
+	d.attention.errs[attentionSourceUnits] = errors.New("timed out after 10s")
+	d.snap.CPU = core.CPUInfo{Cores: 2}
+	d.snap.Load = core.LoadAvg{Load1: 3}
+
+	view := strings.Join(d.attentionBlock(100), "\n")
+	for _, want := range []string{
+		"units n/a (timed out after 10s)",
+		"Load",
+		"1m 3.00 > 2 cores (150%)",
+	} {
+		if !strings.Contains(view, want) {
+			t.Errorf("degraded panel is missing %q:\n%s", want, view)
+		}
+	}
+	if strings.Contains(view, "collecting...") {
+		t.Errorf("a loaded round must not render the collecting state:\n%s", view)
+	}
+}

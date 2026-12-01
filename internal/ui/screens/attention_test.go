@@ -2,6 +2,7 @@ package screens
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -254,5 +255,91 @@ func TestApplyAttentionKeepsLastGoodPerSource(t *testing.T) {
 	}
 	if len(d.attention.filesystems) != 1 || d.attention.filesystems[0].Mount != "/home" {
 		t.Errorf("a good filesystems source must move to the new round: %+v", d.attention.filesystems)
+	}
+}
+
+// TestCollectAttentionRoundReturnsAllSources pins the happy path: the
+// three sources fill one message and the SSH listing is filtered to the
+// recent failures.
+func TestCollectAttentionRoundReturnsAllSources(t *testing.T) {
+	now := time.Now()
+	msg := collectAttentionRound(
+		func() ([]core.Service, error) {
+			return []core.Service{{Name: "a.service", Active: "failed"}}, nil
+		},
+		func() ([]core.Partition, error) {
+			return []core.Partition{{Mount: "/var", UsedPct: 92}}, nil
+		},
+		func() ([]core.SSHAttempt, error) {
+			return []core.SSHAttempt{
+				{Time: now.Add(-time.Hour), SourceIP: "203.0.113.7", Success: false},
+				{Time: now.Add(-48 * time.Hour), SourceIP: "old", Success: false},
+				{Time: now.Add(-time.Minute), SourceIP: "ok", Success: true},
+			}, nil
+		},
+		time.Second,
+	)
+
+	if len(msg.errs) != 0 {
+		t.Fatalf("unexpected errors: %v", msg.errs)
+	}
+	if len(msg.units) != 1 || len(msg.filesystems) != 1 {
+		t.Fatalf("units/filesystems not collected: %+v", msg)
+	}
+	if len(msg.failedAttempts) != 1 || msg.failedAttempts[0].SourceIP != "203.0.113.7" {
+		t.Fatalf("attempts = %+v, want only the recent failure", msg.failedAttempts)
+	}
+}
+
+// TestCollectAttentionRoundTimesOutBlockedSource pins the reported hang:
+// one blocked source must not keep the whole panel on collecting. The
+// completed sources ride back and the blocked one carries a timeout error.
+func TestCollectAttentionRoundTimesOutBlockedSource(t *testing.T) {
+	release := make(chan struct{})
+	defer close(release)
+
+	msg := collectAttentionRound(
+		func() ([]core.Service, error) {
+			return []core.Service{{Name: "a.service", Active: "failed"}}, nil
+		},
+		func() ([]core.Partition, error) {
+			<-release
+			return nil, nil
+		},
+		func() ([]core.SSHAttempt, error) {
+			return []core.SSHAttempt{{Time: time.Now(), SourceIP: "203.0.113.7"}}, nil
+		},
+		20*time.Millisecond,
+	)
+
+	if len(msg.units) != 1 || len(msg.failedAttempts) != 1 {
+		t.Fatalf("completed sources must ride back: %+v", msg)
+	}
+	err, failed := msg.errs[attentionSourceFilesystems]
+	if !failed {
+		t.Fatalf("blocked source must carry an error: %v", msg.errs)
+	}
+	if !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("blocked source error = %q, want a timeout", err)
+	}
+}
+
+// TestCollectAttentionRoundPropagatesSourceError pins the normal error
+// path: a failing source is reported while the other two still deliver.
+func TestCollectAttentionRoundPropagatesSourceError(t *testing.T) {
+	msg := collectAttentionRound(
+		func() ([]core.Service, error) { return nil, errors.New("dbus went away") },
+		func() ([]core.Partition, error) {
+			return []core.Partition{{Mount: "/var", UsedPct: 92}}, nil
+		},
+		func() ([]core.SSHAttempt, error) { return nil, nil },
+		time.Second,
+	)
+
+	if msg.errs[attentionSourceUnits] == nil {
+		t.Fatal("the failing source must carry its error")
+	}
+	if len(msg.filesystems) != 1 {
+		t.Errorf("the healthy source must still deliver: %+v", msg.filesystems)
 	}
 }
