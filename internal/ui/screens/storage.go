@@ -916,3 +916,26 @@ func (s *storage) statusLine(muted, danger lipgloss.Style) string {
 	}
 	return strings.Join(parts, " · ")
 }
+
+// FocusAttention lands the Storage screen on the filesystems behind a
+// dashboard attention row (ARCHITECTURE.md §3/§6): the filesystems view
+// comes back, Use% sorts descending, the filter clears and the fullest
+// mount is selected.
+func (s *storage) FocusAttention(kind AttentionKind) {
+	if kind != AttentionFilesystems {
+		return
+	}
+	s.filtering = false
+	s.filter.Blur()
+	s.filter.SetValue("")
+	s.view = storageFilesystems
+	s.fsSort = fsSortUse
+	s.fsDesc = true
+	s.table.SetRows(nil)                          // old-shaped rows must not meet the new columns
+	s.table.SetColumns(s.columnsFor(s.lastWidth)) // safe on an empty table
+	s.reapply()
+	s.table.SetCursor(0)
+	anchorTableCursor(&s.table)
+}
+
+var _ AttentionFocuser = (*storage)(nil)

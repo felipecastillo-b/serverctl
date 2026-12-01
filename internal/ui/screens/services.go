@@ -854,3 +854,28 @@ func (s *services) statusLine(muted, danger lipgloss.Style) string {
 	}
 	return strings.Join(parts, " · ")
 }
+
+// FocusAttention lands the Services screen on the failed units behind a
+// dashboard attention row (ARCHITECTURE.md §3/§6): the attention sort
+// comes back, the filter clears, and the first failed unit is selected,
+// so the jump never lands on a filtered or name-sorted listing.
+func (s *services) FocusAttention(kind AttentionKind) {
+	if kind != AttentionFailedUnits {
+		return
+	}
+	s.filtering = false
+	s.filter.Blur()
+	s.filter.SetValue("")
+	s.sortKey = unitSortActive
+	s.desc = false
+	s.reapply()
+	for i, unit := range s.view {
+		if strings.EqualFold(unit.Active, "failed") {
+			s.table.SetCursor(i)
+			anchorTableCursor(&s.table)
+			return
+		}
+	}
+}
+
+var _ AttentionFocuser = (*services)(nil)

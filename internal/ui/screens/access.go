@@ -380,14 +380,25 @@ func (s *access) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 // out-arity the incoming column set — but the rows still clear
 // before the swap and reapply() rebuilds them, the network screen's
 // cycle shape, which keeps a future column count change from
-// panicking on stale rows (m5a's SetColumns discovery). The cursor
-// lands at the top: the two views list different entities, so there
-// is no row identity to preserve across the cycle.
+// panicking on stale rows (m5a's SetColumns discovery).
 func (s *access) cycleView() {
-	s.view = (s.view + 1) % 2
+	if s.view == accessSessions {
+		s.setView(accessAttempts)
+	} else {
+		s.setView(accessSessions)
+	}
+}
+
+// setView swaps the rendered listing, clearing the old rows before the
+// column swap and rebuilding them for the new view.
+func (s *access) setView(v accessView) {
+	if s.view == v {
+		return
+	}
+	s.view = v
 	s.table.SetRows(nil)                          // old-shaped rows must not meet the new columns
 	s.table.SetColumns(s.columnsFor(s.lastWidth)) // safe on an empty table
-	s.reapply()                                   // rows for the new view, cursor to the top
+	s.reapply()
 }
 
 // reapply re-derives the displayed rows of the ACTIVE view from its
@@ -603,3 +614,18 @@ func (s *access) statusLine(muted, danger lipgloss.Style) string {
 	}
 	return muted.Render(fmt.Sprintf("%d sessions", len(s.sessionsList)))
 }
+
+// FocusAttention lands the Users screen on the attempts behind a
+// dashboard attention row (ARCHITECTURE.md §3/§6): the sessions view is
+// not where the failed logins live, so the attempts view comes back with
+// its first row selected.
+func (s *access) FocusAttention(kind AttentionKind) {
+	if kind != AttentionSSHAttempts {
+		return
+	}
+	s.setView(accessAttempts)
+	s.table.SetCursor(0)
+	anchorTableCursor(&s.table)
+}
+
+var _ AttentionFocuser = (*access)(nil)
