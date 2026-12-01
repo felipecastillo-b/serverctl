@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.14.1](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.1) (2026-12-01).**
+**Current release: [v0.14.2](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.2) (2026-12-01).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -27,8 +27,10 @@ ARCHITECTURE §6 — and the P3 attention panel: a dashboard strip for failed
 units, filesystems at or above 85%, load over core capacity and recent failed
 SSH attempts, with `enter` jumping to the owning module. The planned v0.13.0
 tag was never created, so v0.14.0 carries all three. v0.14.1 bounded the
-attention sources with collection timeouts and refreshed the README assets.
-This document covers what
+attention sources with collection timeouts and refreshed the README assets;
+v0.14.2 is the P3.5 polling-efficiency patch: live `ListUnits` state with
+`ListUnitFiles` metadata cached for five minutes and a loaded-units-only
+attention round. This document covers what
 is delivered, how work flows, the live bug queue, and the proposed milestones
 ahead. Everything under "Proposed milestones" is a proposal — the maintainer
 prunes, splits, or reorders.
@@ -78,6 +80,7 @@ queue is GitHub issues.
 | P1 — First impression | README hero GIF and screenshots, "Why serverctl" comparison, install matrix, docs home | v0.14.0 |
 | P2 — Operational trust | `user@host` header, scrollable detail views, multi-line journal entry details, confirmation-gated SIGHUP, ARCHITECTURE §6 | v0.14.0 |
 | P3 — Attention panel | Dashboard strip for failed units, filesystems ≥85%, load over core capacity and recent failed SSH attempts; `enter` jumps to the owning module | v0.14.0 |
+| P3.5 — Polling efficiency | Services live `ListUnits` + five-minute `ListUnitFiles` cache, loaded-units-only attention, call-count tests | v0.14.2 |
 
 Post-release work: **v0.2.0** — sensors were undetected on all real hardware
 (sysfs symlink walk bug) and now render ordered by usefulness
@@ -161,6 +164,16 @@ attention panel: a slow dashboard chain for failed units, filesystems at or
 above 85%, load over core capacity and recent failed SSH attempts, with
 selectable category rows and `enter` jumping to the owning module's attention
 data ([#103](https://github.com/felipecastillo-b/serverctl/issues/103)).
+**v0.14.1** — bounded the attention sources with collection timeouts and
+refreshed the README assets
+([#108](https://github.com/felipecastillo-b/serverctl/issues/108),
+[#109](https://github.com/felipecastillo-b/serverctl/pull/109)).
+**v0.14.2** — P3.5 polling efficiency: Services refreshes live unit state with
+`ListUnits` and caches `ListUnitFiles` enablement metadata for five minutes
+(single-flight, last-good on error), while the dashboard attention panel reads
+loaded units only, removing the systemd PID1 CPU spikes
+([#110](https://github.com/felipecastillo-b/serverctl/issues/110),
+[#111](https://github.com/felipecastillo-b/serverctl/pull/111)).
 
 ### Released versions
 
@@ -183,6 +196,7 @@ data ([#103](https://github.com/felipecastillo-b/serverctl/issues/103)).
 | [`v0.12.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.12.0) | 2026-11-30 | Network panel: visible Interfaces/Ports/Connections switcher, mouse-wheel navigation, empty states, filter clearing, sort-to-top selection |
 | [`v0.14.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.0) | 2026-12-01 | P1 first impression + P2 operational trust + P3 attention panel (bundles the never-tagged v0.13.0 work): README hero, `user@host` header, scrollable details, confirmation-gated SIGHUP, dashboard attention strip with module jumps |
 | [`v0.14.1`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.1) | 2026-12-01 | Attention sources bounded with collection timeouts; refreshed README assets |
+| [`v0.14.2`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.2) | 2026-12-01 | P3.5 polling efficiency: live `ListUnits` + five-minute `ListUnitFiles` cache, loaded-units-only attention; systemd PID1 spikes removed |
 
 ### Shipped modules
 
@@ -208,7 +222,7 @@ issue labeled `bug`.
 | Services | Unit mutations over SSH usually fail — polkit treats SSH sessions as non-local; no auth agent | open |
 | Logs | Journal visibility depends on the user's groups | environment |
 | Cadence | Self-ticked collector chains pause while their screen is inactive | by design (for now) |
-| Performance | Services refreshes and the dashboard attention round used to call `ListUnitFiles`; on the audit host (systemd 262, 2 cores, 658 `.service` files) one call cost ~1.4–1.8 s of PID1 CPU, so systemd spiked every 5 s on Services and on dashboard entry. P3.5 caches the file metadata for 5 min and the attention panel reads `ListUnits` only | fixed in P3.5 (pending release) |
+| Performance | Services used to call `ListUnitFiles` on every refresh and attention round; on the audit host (systemd 262, 2 cores, 658 `.service` files) one call cost ~1.4–1.8 s of PID1 CPU, so systemd spiked every 5 s on Services and on dashboard entry. v0.14.2 caches the file metadata for 5 min and the attention panel reads `ListUnits` only | fixed in v0.14.2 |
 | Packages | Count only (no per-package listing); pending updates are out of scope (they need elevated tooling or extra dependencies) | by design |
 | Packages | dpkg/rpm adapters are fixture-tested only — no live Debian/RHEL host in the loop | environment |
 | Access | wtmp fallback rows are successful remote logins only; they cannot prove the service was SSH | by design |
@@ -226,7 +240,7 @@ vet, lint and tests are green, statement coverage is 87.6%, and the running
 TUI measured around 1–2% CPU and 16–20 MB RSS on the audit host. A post-P3
 field report separated the TUI cost from the daemon cost: `ListUnitFiles` on
 every Services refresh and attention round burns ~1.4–1.8 s of systemd PID1
-CPU per call on the same host, so P3.5 covers polling efficiency before P4.
+CPU per call on the same host, so P3.5 delivered polling efficiency ahead of P4.
 The other gaps are first impression, distribution and a few daily-use
 affordances. The queue below is ordered by return on effort, not by version;
 each item becomes a GitHub Issue — and a milestone when it spans several
@@ -256,14 +270,14 @@ the named document before code.
       ~50 % spike when opening the dashboard); the Processes screen made no
       systemd call in a 20 s measurement, so a spike seen there was the tail
       of the last Services/attention round or another host process. Delivered
-      in the working tree: `collectors.UnitCache` refreshes `ListUnits` every
+      in v0.14.2: `collectors.UnitCache` refreshes `ListUnits` every
       round and caches `ListUnitFiles` for 5 min (single-flight, last-good on
       error), and the attention panel reads `LoadedUnits` only. Verified on the
       audit host: 60 s on Services moved PID1 by at most 1 tick (0.01 s) and a
       30 s dashboard attention round moved it by 0 ticks after the one-time
       warm-up, while the ENABLED column still populated. `ListUnitFilesByPatterns` with `*.service` still costs
       ~0.8–1.1 s, so filtering alone was not enough. **architecture** §3/§5;
-      §3 known-limitations row updated. Release pending.
+      §3 known-limitations row updated. Shipped in v0.14.2.
 - [ ] **P4 — Real portability** (build): remove the glibc 2.34 floor
       from released binaries with a static/musl build; validate
       `sdjournal`'s build-time headers and runtime `dlopen`; smoke-test
