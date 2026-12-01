@@ -1,0 +1,17 @@
+# Demo configuration for the README recordings.
+#
+# It pins the default dark theme and the built-in cadences so the tape
+# renders the same layout regardless of the recording host's user config.
+# It is a normal serverctl config: `serverctl -config docs/demo-config.yaml`.
+theme: dark
+refresh_seconds: 2
+intervals:
+  services: 5
+  logs: 1
+  storage: 30
+  network.interfaces: 2
+  network.sockets: 5
+  packages: 30
+  users.sessions: 10
+  users.attempts: 30
+  containers: 10

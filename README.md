@@ -6,46 +6,62 @@
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## What is serverctl?
+[![serverctl demo: dashboard, processes, services, storage and network](docs/assets/demo.gif)](docs/assets/demo.gif)
 
-serverctl is a local-first, single-binary TUI for administering and monitoring Linux
-servers over SSH. Every screen is fully operable by keyboard and mouse. It is
-security-first by design: read-only by default with no privilege escalation, and
-every mutating action whitelisted and gated behind a confirmation prompt.
+One SSH session, one binary: dashboard, processes, services and journal, storage,
+network, packages, sessions and containers. Read-only by default, with every
+mutation whitelisted, confirmed, polkit-gated and audited.
 
-## Status
+**Status:** [v0.12.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.12.0)
+(2026-11-30) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
+[Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
-> **v0.12.0 is released — milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed
-> sensor detection; v0.2.1 hardened the release pipeline and UI; v0.3.0 added
-> portability; v0.4.0 added containers; v0.5.0 shipped SMART disk health and
-> v0.5.1 removed it because SMART reads require root or `CAP_SYS_RAWIO`;
-> v0.6.0 delivered UX depth: screen stack and detail views, root-confirmed
-> palette actions with audit, full mouse parity, and configurable screen keys;
-> v0.6.1 fixed table column separation; v0.7.0 improved dashboard readability:
-> load normalized against cores, per-core CPU tables and heatmaps, aligned
-> memory/swap rows, and grouped color-coded sensors; v0.8.0 improved the
-> processes panel: a pane-wide aligned table, empty-filter states, sort
-> changes landing on the top consumer, and one-row-per-notch mouse-wheel
-> navigation; v0.9.0 improved the services panel: one-row-per-notch wheel
-> navigation, a color-coded health summary, empty states, and sort changes
-> landing on the first unit; v0.10.0 improved the logs panel: a shared
-> keyboard/mouse selection cursor, one-row-per-notch wheel navigation,
-> explicit follow pause/resume, paused-position and no-match status, and
-> idle-round render caching; v0.11.0 fixed the storage panel: rows no longer
-> overlay the sidebar, fast module switches leave no stale content, usage
-> quantities are right-aligned and threshold-colored, empty views explain
-> themselves, and the table and module sidebar scroll with the mouse wheel;
-> v0.12.0 improved the network panel: a persistent Interfaces/Ports/Connections
-> switcher with a marked active view, mouse-wheel navigation, per-view empty
-> states, filter clearing, sort-to-top selection, and active-view-only
-> re-rendering.**
-> The binary launches the full TUI: dashboard, processes, services and journal
-> logs, storage, network, packages, access audit, and containers, with a
-> command palette, screen stack and detail views, keyboard and mouse control,
-> per-screen keybindings, and dark/light themes.
-> Grab it from the
-> [releases page](https://github.com/felipecastillo-b/serverctl/releases) —
-> [ROADMAP.md](ROADMAP.md) tracks what is next.
+## Why serverctl?
+
+You already have `ssh`, `htop`, `systemctl` and `journalctl`. serverctl is for the
+moment you want all of them in one screen — and a safe way to act on what you
+see — without installing a web UI, a metrics stack or a configuration-management
+tool.
+
+| | serverctl | ssh + coreutils | htop / btop | Cockpit | Netdata / Grafana |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Terminal-native over SSH (no browser) | ✅ | ✅ | ✅ | ❌ | ❌ |
+| One view for monitoring, services, storage, network and containers | ✅ | ❌ | ❌ | ✅ | ❌ |
+| Single binary; no daemon, database or web server | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Read-only by default; mutations whitelisted, confirmed, polkit-gated and audited | ✅ | ❌ | ⚠️ | ❌ | ✅ |
+| Historical metrics | ❌ by design | ❌ | ❌ | ⚠️ | ✅ |
+
+⚠️ partial: htop and btop can send process signals; Cockpit's metrics history
+needs the optional PCP packages. Cockpit and Netdata are good at what they do —
+the point is the shape of the tool, not a ranking. serverctl has no history and
+no multi-host view; see [Out of scope](ROADMAP.md#5-out-of-scope).
+
+## Requirements
+
+- **Linux with systemd.** The services and journal screens read systemd over
+  D-Bus and sdjournal. Arch Linux is the verified platform today; the dpkg and
+  rpm package-count adapters are fixture-tested.
+- **Containers are optional.** The module reads a local Docker or Podman socket
+  when one exists; no container daemon is required for the rest of the app.
+- **Go 1.24+ and the systemd headers** only if you build from source.
+
+## Install
+
+| Method | How | Notes |
+|--------|-----|-------|
+| **Prebuilt binary** (recommended) | Download `serverctl_<version>_linux_amd64.tar.gz` or `serverctl_<version>_linux_arm64.tar.gz` from [Releases](https://github.com/felipecastillo-b/serverctl/releases), unpack it, and put `serverctl` on your `PATH` | Linux amd64/arm64. Released binaries currently need glibc 2.34+; a static build is proposed (P4). |
+| **From source** | `git clone https://github.com/felipecastillo-b/serverctl.git && cd serverctl && make build` | Go 1.24+ and the systemd headers: `systemd-libs` on Arch, `libsystemd-dev` on Debian/Ubuntu. |
+| **AUR** | — | Not published: AUR registrations are disabled; the PKGBUILD is parked in `packaging/aur/`. |
+
+The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
+
+## Screens
+
+| | |
+|:---:|:---:|
+| ![Dashboard: CPU, memory, load, hardware and sensors](docs/assets/dashboard.png) | ![Processes: sortable table with filtering and signals](docs/assets/processes.png) |
+| ![Services: systemd units with state and health summary](docs/assets/services.png) | ![Storage: mounts, filesystems and threshold-colored usage](docs/assets/storage.png) |
+| ![Network: interfaces, ports and connections with a view switcher](docs/assets/network.png) | |
 
 ## Features
 
@@ -62,40 +78,6 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 - SSH login attempt audit (journal, auth log and wtmp fallbacks)
 - Containers: Docker and Podman listings from the local socket, with state, image and uptime
 - Hardware sensors via hwmon: grouped by chip, aligned, color-coded by temperature, and ordered by dashboard usefulness
-
-## Requirements
-
-- Linux. serverctl targets systemd-based distributions — the services and
-  journal screens read systemd over D-Bus and sdjournal.
-- Arch Linux is the verified platform today; the dpkg and rpm package-count
-  adapters are fixture-tested.
-- Containers are optional: the module reads a local Docker or Podman socket
-  when one exists. No container daemon is required for the rest of the app.
-- Go 1.24+ (plus the systemd headers) only if you build from source.
-
-## Install
-
-Two ways to get serverctl today, straight from GitHub:
-
-**Prebuilt binary (recommended)** — download the tarball for your architecture
-from the [releases page](https://github.com/felipecastillo-b/serverctl/releases)
-(`serverctl_*_linux_amd64.tar.gz` or `serverctl_*_linux_arm64.tar.gz`), unpack
-it, and put `serverctl` on your `PATH`.
-
-**From source** — requires Go 1.24+ and the systemd headers (`systemd-libs` on
-Arch, `libsystemd-dev` on Debian/Ubuntu), because the journal reader is cgo:
-
-```bash
-git clone https://github.com/felipecastillo-b/serverctl.git
-cd serverctl
-make build        # produces bin/serverctl
-```
-
-**Other distributions.** Arch Linux is the verified platform. The packages
-screen adapts to the host's package manager: pacman's local database on Arch,
-`/var/lib/dpkg/status` on Debian/Ubuntu, and `rpm -qa` on the Fedora/RHEL
-family. Only Arch is exercised end to end today; the dpkg and rpm adapters are
-fixture-tested.
 
 ## Usage
 
@@ -195,6 +177,7 @@ Then add your user to the group: `usermod -aG serverctl $USER`.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Layers, modules, data sources, security model, testing strategy |
 | [ROADMAP.md](ROADMAP.md) | Delivered milestones, release policy, known limitations and proposed roadmap |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow, commit conventions, quality and security gates |
+| [docs/](docs/README.md) | Screenshot and demo assets, and how to regenerate them |
 
 ## Development
 
