@@ -37,6 +37,21 @@ const (
 	AttentionSSHAttempts AttentionKind = "ssh-attempts"
 )
 
+// JumpMsg asks the shell to activate a module after an attention row was
+// selected. Attention is empty for a plain module jump; a screen that
+// implements AttentionFocuser lands on the data behind the category.
+type JumpMsg struct {
+	ID        ID
+	Attention AttentionKind
+}
+
+// AttentionFocuser lets the shell land a screen on the data that raised a
+// dashboard attention row. Screens without it still receive the module
+// jump.
+type AttentionFocuser interface {
+	FocusAttention(AttentionKind)
+}
+
 // NavKeys carries the resolved global navigation bindings the dashboard
 // shares with its attention panel: the panel shadows up/down/select while
 // it has an actionable row, so user overrides in `keys` keep working.
