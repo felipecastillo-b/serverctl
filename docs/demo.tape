@@ -26,7 +26,7 @@ Set Theme { "name": "serverctl", "black": "#0f172a", "red": "#f87171", "green": 
 
 # Launch hidden: the shell prompt is not part of the demo.
 Hide
-Type "./bin/serverctl -config docs/demo-config.yaml"
+Type "USER=demo ./bin/serverctl -config docs/demo-config.yaml"
 Enter
 Sleep 3s
 Show

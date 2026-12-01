@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.12.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.12.0) (2026-11-30).**
+**Current release: [v0.13.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.13.0) (2026-12-01).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -20,7 +20,10 @@ quantities are right-aligned and threshold-colored, empty views explain
 themselves, and the table and module sidebar scroll with the mouse wheel;
 v0.12.0 improved the network panel: a visible view switcher, mouse-wheel
 navigation, per-view empty states, filter clearing, sort-to-top selection, and
-active-view-only re-rendering. This document
+active-view-only re-rendering; v0.13.0 delivered the P1 first-impression docs
+and P2 operational trust: `user@host` in the header, scrollable detail views,
+multi-line journal entry details, and confirmation-gated SIGHUP, documented in
+ARCHITECTURE §6. This document
 covers what
 is delivered, how work flows, the live bug queue, and the proposed milestones
 ahead. Everything under "Proposed milestones" is a proposal — the maintainer
@@ -38,7 +41,7 @@ prunes, splits, or reorders.
 ### Release policy (0.x)
 
 - Bug-fix-only batches tag patch releases: `v0.7.1`, `v0.7.2`, ...
-- The first new feature or visible change bumps MINOR: `v0.12.0`.
+- The first new feature or visible change bumps MINOR: `v0.13.0`.
 - Docs-only changes ride along with the next release and do not need a tag.
 - Tags are annotated (`serverctl vX.Y.Z — summary`); the release workflow
   publishes automatically on tag push.
@@ -68,6 +71,8 @@ queue is GitHub issues.
 | M10 — Portability | dpkg/rpm package-count adapters, logind sessions with utmp fallback, SSH attempt fallbacks and socket-activated sshd matching | v0.3.0 |
 | M11 — Containers | Read-only Docker/Podman module: container list, state, image and uptime over the local compat API socket | v0.4.0 |
 | M13 — UX depth | Screen stack and detail views, palette process/unit actions with root confirmation and audit, full mouse parity, configurable screen keys | v0.6.0 |
+| P1 — First impression | README hero GIF and screenshots, "Why serverctl" comparison, install matrix, docs home | v0.13.0 |
+| P2 — Operational trust | `user@host` header, scrollable detail views, multi-line journal entry details, confirmation-gated SIGHUP, ARCHITECTURE §6 | v0.13.0 |
 
 Post-release work: **v0.2.0** — sensors were undetected on all real hardware
 (sysfs symlink walk bug) and now render ordered by usefulness
@@ -136,6 +141,15 @@ states, `esc` filter clearing, sort changes that land on the first row, and
 active-view-only re-rendering
 ([#94](https://github.com/felipecastillo-b/serverctl/issues/94),
 [#95](https://github.com/felipecastillo-b/serverctl/pull/95)).
+**v0.13.0** — P1 first impression and P2 operational trust: a README hero with
+current screenshots, a "Why serverctl" comparison, an install matrix and a
+`docs/` home ([#98](https://github.com/felipecastillo-b/serverctl/pull/98));
+`user@host` in the header, scrollable detail views, multi-line journal entry
+details, and confirmation-gated SIGHUP, with ARCHITECTURE §6 updated
+([#99](https://github.com/felipecastillo-b/serverctl/issues/99),
+[#100](https://github.com/felipecastillo-b/serverctl/pull/100),
+[#101](https://github.com/felipecastillo-b/serverctl/pull/101),
+[#102](https://github.com/felipecastillo-b/serverctl/pull/102)).
 
 ### Released versions
 
@@ -156,6 +170,7 @@ active-view-only re-rendering
 | [`v0.10.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.10.0) | 2026-11-30 | Logs panel: keyboard/mouse selection, one-row wheel navigation, explicit follow, idle-round render caching |
 | [`v0.11.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.11.0) | 2026-11-30 | Storage panel: fixed sidebar overlay and stale-screen ghosting, right-aligned threshold-colored usage, empty states, wheel navigation for table and sidebar |
 | [`v0.12.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.12.0) | 2026-11-30 | Network panel: visible Interfaces/Ports/Connections switcher, mouse-wheel navigation, empty states, filter clearing, sort-to-top selection |
+| [`v0.13.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.13.0) | 2026-12-01 | P1 first impression (README hero, screenshots, install matrix) + P2 operational trust (`user@host` header, scrollable details, multi-line journal details, confirmation-gated SIGHUP) |
 
 ### Shipped modules
 
@@ -188,7 +203,6 @@ issue labeled `bug`.
 | Keybindings | Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in; `screen_keys` covers action bindings only | by design (M13) |
 | Delivery | AUR publication blocked — registrations are disabled on the site; the parked PKGBUILD tracks release metadata only | blocked |
 | Delivery | Released binaries are dynamically linked and require glibc 2.34 (verified on v0.12.0); a static/musl build is proposed (P4) | open |
-| UX | The header omits the host identity, detail views do not scroll, and journal entry details collapse multi-line messages; the P2 slice covers all three | open (P2) |
 
 ## 4. Proposed milestones (v0.8.0 onward)
 
@@ -202,11 +216,11 @@ implementation. Everything here is a proposal: the maintainer prunes, splits
 or reorders it, and an item marked **architecture** updates the named
 document before code.
 
-- [ ] **P1 — First impression** (docs): README hero with current
+- [x] **P1 — First impression** (docs): README hero with current
       screenshots and a short GIF, a "Why serverctl" comparison, an
       install matrix, and a shorter status block; add a `docs/` home for
       the assets. Highest visibility per hour.
-- [ ] **P2 — Operational trust** (UI): `user@host` in the header,
+- [x] **P2 — Operational trust** (UI): `user@host` in the header,
       scrollable detail views, multi-line journal messages in the entry
       detail, and SIGHUP exposed (confirmation-gated) or removed.
       **architecture** §6.

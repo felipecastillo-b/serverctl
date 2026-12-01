@@ -480,19 +480,27 @@ func (s *logs) openSelected() tea.Cmd {
 	return s.entryDetail(s.view[s.selected])
 }
 
-// entryDetail emits the static detail for one entry.
+// entryDetail emits the static detail for one entry. The message keeps its
+// physical lines, aligned under the value column, so a stacked traceback or
+// a multi-line unit message stays readable; the list row keeps its own
+// single-line flattening.
 func (s *logs) entryDetail(entry core.JournalEntry) tea.Cmd {
 	title := "Log entry"
 	if entry.Unit != "" {
 		title += " · " + entry.Unit
 	}
+	message := messageLines(entry.Message)
 	fields := [][2]string{
 		{"Time", entry.Time.Format("2006-01-02 15:04:05")},
 		{"Unit", entry.Unit},
 		{"Priority", fmt.Sprintf("%d %s", entry.Priority, logPriorityName(entry.Priority))},
-		{"Message", singleLine(entry.Message)},
+		{"Message", message[0]},
 	}
 	lines := renderDetailFields(fields)
+	indent := strings.Repeat(" ", detailLabelWidth(fields)+2)
+	for _, line := range message[1:] {
+		lines = append(lines, indent+line)
+	}
 	return func() tea.Msg {
 		return OpenDetailMsg{Title: title, Lines: lines}
 	}
@@ -529,6 +537,18 @@ func singleLine(message string) string {
 		return message
 	}
 	return strings.NewReplacer("\r", " ", "\n", " ", "\t", " ").Replace(message)
+}
+
+// messageLines splits a journal message into its physical lines, stripping
+// the carriage return of a CRLF pair. The entry detail renders one line per
+// element so stacked tracebacks and multi-line unit messages stay readable;
+// an empty message yields one empty line, so the Message field still renders.
+func messageLines(message string) []string {
+	lines := strings.Split(message, "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimSuffix(line, "\r")
+	}
+	return lines
 }
 
 // rebuild re-derives the filtered view and its rendered cache from the

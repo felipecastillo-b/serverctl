@@ -182,17 +182,23 @@ func (d *Detail) Hints() []key.Binding {
 	}
 }
 
+// detailLabelWidth is the width of the widest colonized field label; the
+// value column starts two spaces after it.
+func detailLabelWidth(fields [][2]string) int {
+	widest := 0
+	for _, field := range fields {
+		if n := len(field[0]) + 1; n > widest {
+			widest = n
+		}
+	}
+	return widest
+}
+
 // renderDetailFields renders label/value pairs as aligned lines, one per
 // field, with the colonized labels padded to the widest one so every value
 // starts in the same column.
 func renderDetailFields(fields [][2]string) []string {
-	widest := 0
-	for _, field := range fields {
-		label := field[0] + ":"
-		if len(label) > widest {
-			widest = len(label)
-		}
-	}
+	widest := detailLabelWidth(fields)
 	lines := make([]string, len(fields))
 	for i, field := range fields {
 		label := field[0] + ":"
