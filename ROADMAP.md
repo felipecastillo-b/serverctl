@@ -187,11 +187,44 @@ issue labeled `bug`.
 | Containers | Local Docker-compatible unix socket only; lifecycle actions, remote daemons and detail views are out of scope | by design |
 | Keybindings | Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in; `screen_keys` covers action bindings only | by design (M13) |
 | Delivery | AUR publication blocked — registrations are disabled on the site; the parked PKGBUILD tracks release metadata only | blocked |
+| Delivery | Released binaries are dynamically linked and require glibc 2.34 (verified on v0.12.0); a static/musl build is proposed (P4) | open |
+| UX | The header omits the host identity, detail views do not scroll, and journal entry details collapse multi-line messages; the P2 slice covers all three | open (P2) |
 
 ## 4. Proposed milestones (v0.8.0 onward)
 
-No milestone proposals are open. New proposals land here after the maintainer
-scopes them into GitHub Issues.
+The 2026-12-01 audit of v0.12.0 found the engineering baseline sound: build,
+vet, lint and tests are green, statement coverage is 87.6%, and the running
+TUI measured around 1–2% CPU and 16–20 MB RSS on the audit host. The gaps are
+first impression, distribution and a few daily-use affordances. The queue
+below is ordered by return on effort, not by version; each item becomes a
+GitHub Issue — and a milestone when it spans several PRs — before
+implementation. Everything here is a proposal: the maintainer prunes, splits
+or reorders it, and an item marked **architecture** updates the named
+document before code.
+
+- [ ] **P1 — First impression** (docs): README hero with current
+      screenshots and a short GIF, a "Why serverctl" comparison, an
+      install matrix, and a shorter status block; add a `docs/` home for
+      the assets. Highest visibility per hour.
+- [ ] **P2 — Operational trust** (UI): `user@host` in the header,
+      scrollable detail views, multi-line journal messages in the entry
+      detail, and SIGHUP exposed (confirmation-gated) or removed.
+      **architecture** §6.
+- [ ] **P3 — Attention panel** (product): dashboard strip for failed
+      units, filesystems at or above 85%, load above core capacity, and
+      recent failed SSH attempts; slow cadence; `enter` jumps to the
+      owning module. Extends **architecture** §3/§5.
+- [ ] **P4 — Real portability** (build): remove the glibc 2.34 floor
+      from released binaries with a static/musl build; validate
+      `sdjournal`'s build-time headers and runtime `dlopen`; smoke-test
+      on Alpine and an older-glibc host. v0.12.0 binaries require
+      `GLIBC_2.34` (verified with `objdump -T`).
+- [ ] **P5 — Repository and CI trust** (CI/docs): `go test -race`,
+      `govulncheck`, published coverage, `SECURITY.md`, issue/PR
+      templates, and dependency updates.
+- [ ] **P6 — Optional** (after P1–P5): `--demo` fixtures plus a `vhs`
+      tape for reproducible screenshots; theme presets; copy/export of a
+      detail or log line; AUR publication once registrations reopen.
 
 ### Engineering quality (threaded through milestones)
 
