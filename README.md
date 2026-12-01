@@ -15,7 +15,7 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 
 ## Status
 
-> **v0.11.0 is released — milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed
+> **v0.12.0 is released — milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed
 > sensor detection; v0.2.1 hardened the release pipeline and UI; v0.3.0 added
 > portability; v0.4.0 added containers; v0.5.0 shipped SMART disk health and
 > v0.5.1 removed it because SMART reads require root or `CAP_SYS_RAWIO`;
@@ -34,7 +34,11 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 > idle-round render caching; v0.11.0 fixed the storage panel: rows no longer
 > overlay the sidebar, fast module switches leave no stale content, usage
 > quantities are right-aligned and threshold-colored, empty views explain
-> themselves, and the table and module sidebar scroll with the mouse wheel.**
+> themselves, and the table and module sidebar scroll with the mouse wheel;
+> v0.12.0 improved the network panel: a persistent Interfaces/Ports/Connections
+> switcher with a marked active view, mouse-wheel navigation, per-view empty
+> states, filter clearing, sort-to-top selection, and active-view-only
+> re-rendering.**
 > The binary launches the full TUI: dashboard, processes, services and journal
 > logs, storage, network, packages, access audit, and containers, with a
 > command palette, screen stack and detail views, keyboard and mouse control,
@@ -52,8 +56,7 @@ every mutating action whitelisted and gated behind a confirmation prompt.
 - Palette actions: process signals and unit lifecycle, root-confirmed and audited
 - Per-screen action keybindings via the `screen_keys` config section
 - Storage: disks, partitions and usage with sort/filter, threshold-colored usage, empty states, and mouse-wheel navigation
-- Network interfaces and live traffic
-- Listening ports and active connections
+- Network: interfaces, live traffic, listening ports and active connections, with a view switcher, sort/filter, empty states, and mouse-wheel navigation
 - Installed package count via pacman, dpkg or rpm
 - Users and login sessions (logind D-Bus, utmp fallback)
 - SSH login attempt audit (journal, auth log and wtmp fallbacks)
