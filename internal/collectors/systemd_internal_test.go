@@ -1,8 +1,12 @@
 package collectors
 
 import (
+	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/coreos/go-systemd/v22/dbus"
 
@@ -253,16 +257,184 @@ func TestMoreInformativeState(t *testing.T) {
 	}
 }
 
-// TestUnitsRequiresLiveSystem pins the fixture guard: a System rooted at
-// testdata must refuse rather than touch any bus, because D-Bus has no
-// root-prefix fixtures to read from.
-func TestUnitsRequiresLiveSystem(t *testing.T) {
+// TestSystemdReadsRequireLiveSystem pins the fixture guard: a System
+// rooted at testdata must refuse rather than touch any bus, because D-Bus
+// has no root-prefix fixtures to read from.
+func TestSystemdReadsRequireLiveSystem(t *testing.T) {
 	sys := New("testdata")
-	services, err := sys.Units()
-	if err == nil {
-		t.Fatalf("expected live-only error, got services: %+v", services)
+	if services, err := sys.LoadedUnits(); err == nil {
+		t.Fatalf("expected live-only error from LoadedUnits, got services: %+v", services)
+	} else if !strings.Contains(err.Error(), "systemd units require the live system bus") {
+		t.Errorf("LoadedUnits error %q should mention the live system bus requirement", err)
 	}
-	if !strings.Contains(err.Error(), "systemd units require the live system bus") {
-		t.Errorf("error %q should mention the live system bus requirement", err)
+	if files, err := sys.UnitFiles(); err == nil {
+		t.Fatalf("expected live-only error from UnitFiles, got %d files", len(files))
+	} else if !strings.Contains(err.Error(), "systemd units require the live system bus") {
+		t.Errorf("UnitFiles error %q should mention the live system bus requirement", err)
+	}
+}
+
+// TestUnitCacheMergesAndCachesFileState pins the cache contract: the
+// live listing runs on every call, ListUnitFiles only when the TTL
+// expires, and the merged rows keep their file state.
+func TestUnitCacheMergesAndCachesFileState(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	var unitCalls, fileCalls int
+	cache := newUnitCache(
+		func() ([]core.Service, error) {
+			unitCalls++
+			return []core.Service{{Name: "sshd.service", Description: "OpenSSH", Active: "active"}}, nil
+		},
+		func() ([]dbus.UnitFile, error) {
+			fileCalls++
+			return []dbus.UnitFile{{Path: "/usr/lib/systemd/system/sshd.service", Type: "enabled"}}, nil
+		},
+		5*time.Minute,
+		func() time.Time { return now },
+	)
+
+	got, err := cache.Units()
+	if err != nil {
+		t.Fatalf("first Units: %v", err)
+	}
+	if len(got) != 1 || got[0].FileState != "enabled" {
+		t.Fatalf("first Units = %+v, want one sshd.service with enabled state", got)
+	}
+	if unitCalls != 1 || fileCalls != 1 {
+		t.Fatalf("first Units calls = units %d files %d, want 1/1", unitCalls, fileCalls)
+	}
+
+	if _, err := cache.Units(); err != nil {
+		t.Fatalf("second Units: %v", err)
+	}
+	if unitCalls != 2 || fileCalls != 1 {
+		t.Fatalf("second Units calls = units %d files %d, want 2/1 (cached files)", unitCalls, fileCalls)
+	}
+
+	now = now.Add(5 * time.Minute)
+	if _, err := cache.Units(); err != nil {
+		t.Fatalf("Units after TTL: %v", err)
+	}
+	if unitCalls != 3 || fileCalls != 2 {
+		t.Fatalf("Units after TTL calls = units %d files %d, want 3/2 (refreshed files)", unitCalls, fileCalls)
+	}
+}
+
+// TestUnitCacheKeepsLastGoodFilesOnError pins the failure policy: a
+// failed refresh keeps the last good metadata for another TTL instead of
+// retrying the expensive call every round; the next successful refresh
+// replaces it.
+func TestUnitCacheKeepsLastGoodFilesOnError(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	fail := false
+	var fileCalls int
+	cache := newUnitCache(
+		func() ([]core.Service, error) {
+			return []core.Service{{Name: "sshd.service"}}, nil
+		},
+		func() ([]dbus.UnitFile, error) {
+			fileCalls++
+			if fail {
+				return nil, errors.New("bus went away")
+			}
+			return []dbus.UnitFile{{Path: "/usr/lib/systemd/system/sshd.service", Type: "enabled"}}, nil
+		},
+		5*time.Minute,
+		func() time.Time { return now },
+	)
+
+	if _, err := cache.Units(); err != nil {
+		t.Fatalf("warm Units: %v", err)
+	}
+
+	now = now.Add(5 * time.Minute)
+	fail = true
+	got, err := cache.Units()
+	if err != nil {
+		t.Fatalf("failed refresh should keep last good files, got %v", err)
+	}
+	if len(got) != 1 || got[0].FileState != "enabled" {
+		t.Fatalf("failed refresh = %+v, want last good enabled state", got)
+	}
+	if fileCalls != 2 {
+		t.Fatalf("failed refresh file calls = %d, want 2", fileCalls)
+	}
+
+	if _, err := cache.Units(); err != nil {
+		t.Fatalf("round inside failure TTL: %v", err)
+	}
+	if fileCalls != 2 {
+		t.Fatalf("round inside failure TTL retried files: %d calls, want 2", fileCalls)
+	}
+
+	now = now.Add(5 * time.Minute)
+	fail = false
+	got, err = cache.Units()
+	if err != nil {
+		t.Fatalf("recovery Units: %v", err)
+	}
+	if len(got) != 1 || got[0].FileState != "enabled" || fileCalls != 3 {
+		t.Fatalf("recovery = %+v with %d file calls, want enabled state after 3 calls", got, fileCalls)
+	}
+}
+
+// TestUnitCacheReportsFileErrorWithoutCache pins the cold failure path:
+// live units still ride back with the error so the screen can decide
+// what to keep.
+func TestUnitCacheReportsFileErrorWithoutCache(t *testing.T) {
+	cache := newUnitCache(
+		func() ([]core.Service, error) {
+			return []core.Service{{Name: "sshd.service"}}, nil
+		},
+		func() ([]dbus.UnitFile, error) { return nil, errors.New("bus went away") },
+		time.Minute,
+		time.Now,
+	)
+
+	units, err := cache.Units()
+	if err == nil || !strings.Contains(err.Error(), "list unit files") {
+		t.Fatalf("cold file error = %v, want list unit files error", err)
+	}
+	if len(units) != 1 || units[0].Name != "sshd.service" {
+		t.Fatalf("cold file error units = %+v, want the live listing alongside the error", units)
+	}
+}
+
+// TestUnitCacheSerializesFileRefresh pins single-flight behavior: two
+// concurrent rounds share one ListUnitFiles call.
+func TestUnitCacheSerializesFileRefresh(t *testing.T) {
+	var fileCalls atomic.Int32
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	cache := newUnitCache(
+		func() ([]core.Service, error) {
+			return []core.Service{{Name: "sshd.service"}}, nil
+		},
+		func() ([]dbus.UnitFile, error) {
+			fileCalls.Add(1)
+			started <- struct{}{}
+			<-release
+			return []dbus.UnitFile{{Path: "/usr/lib/systemd/system/sshd.service", Type: "enabled"}}, nil
+		},
+		time.Minute,
+		time.Now,
+	)
+
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := cache.Units(); err != nil {
+				t.Errorf("concurrent Units: %v", err)
+			}
+		}()
+	}
+	<-started
+	close(release)
+	wg.Wait()
+
+	if got := fileCalls.Load(); got != 1 {
+		t.Fatalf("concurrent file calls = %d, want 1 (single-flight)", got)
 	}
 }

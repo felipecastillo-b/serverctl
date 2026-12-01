@@ -15,7 +15,7 @@ import (
 // either layer breaks the build here, before any screen notices at
 // runtime.
 var (
-	_ core.UnitLister       = collectors.System{}
+	_ core.UnitLister       = (*collectors.UnitCache)(nil)
 	_ core.JournalReader    = collectors.System{}
 	_ core.StorageLister    = collectors.System{}
 	_ core.NetLister        = collectors.System{}
