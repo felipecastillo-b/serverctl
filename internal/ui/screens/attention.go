@@ -61,6 +61,9 @@ type attentionState struct {
 	lastGood       map[string]time.Time
 	loaded         bool
 	cursor         int
+	topY           int
+	bottomY        int
+	rowY           []int
 }
 
 // attentionItem is one rendered attention row: a category title, its

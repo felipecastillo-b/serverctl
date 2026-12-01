@@ -203,6 +203,17 @@ func (d *dashboard) View(width, height int) string {
 	var lines []string
 	lines = append(lines, d.identityLine(muted, danger)...)
 	lines = append(lines, "")
+	// The attention panel sits above the system panels so it survives
+	// the height truncation at the bottom on short terminals.
+	base := len(lines)
+	block := d.attentionBlock(width)
+	lines = append(lines, block...)
+	d.attention.topY = base
+	d.attention.bottomY = base + len(block) - 1
+	for i := range d.attention.rowY {
+		d.attention.rowY[i] += base
+	}
+	lines = append(lines, "")
 	lines = append(lines, d.cpuBlock(label, muted, danger, width)...)
 	lines = append(lines, "")
 	lines = append(lines, d.memoryBlock(label, muted, danger, width)...)
