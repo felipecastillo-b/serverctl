@@ -180,6 +180,7 @@ Then add your user to the group: `usermod -aG serverctl $USER`.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Layers, modules, data sources, security model, testing strategy |
 | [ROADMAP.md](ROADMAP.md) | Delivered milestones, release policy, known limitations and proposed roadmap |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow, commit conventions, quality and security gates |
+| [SECURITY.md](SECURITY.md) | Supported versions and the private vulnerability reporting channel |
 | [docs/](docs/README.md) | Screenshot and demo assets, and how to regenerate them |
 
 ## Development

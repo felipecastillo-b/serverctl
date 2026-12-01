@@ -1,0 +1,39 @@
+# Dependency update policy.
+#
+# serverctl builds with cgo against the libsystemd headers and cross-compiles
+# arm64 in the release workflow, so major bumps of the systemd/D-Bus bindings
+# change build requirements and stay manual. Version updates arrive weekly and
+# grouped to keep review noise low; security alerts are independent of these
+# rules and still surface through the dependency graph.
+version: 2
+
+updates:
+  - package-ecosystem: gomod
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    groups:
+      go-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "github.com/coreos/go-systemd/v22"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "github.com/godbus/dbus/v5"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
