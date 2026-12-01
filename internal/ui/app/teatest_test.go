@@ -70,11 +70,19 @@ func TestServicesScreenBootsAndRenders(t *testing.T) {
 	if testing.Short() {
 		t.Skip("integration test: talks to the real system bus")
 	}
-	conn, err := dbus.NewSystemConnectionContext(context.Background())
+	// Probe the same operation the screen needs, not just the connection:
+	// a bus that accepts the dial but never answers ListUnits would
+	// otherwise turn the smoke test into a ten-second timeout.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	conn, err := dbus.NewSystemConnectionContext(ctx)
 	if err != nil {
 		t.Skipf("no system bus available: %v", err)
 	}
-	conn.Close()
+	defer conn.Close()
+	if _, err := conn.ListUnitsContext(ctx); err != nil {
+		t.Skipf("system bus cannot list units: %v", err)
+	}
 
 	tm := teatest.NewTestModel(t, New(config.Default()),
 		teatest.WithInitialTermSize(100, 30))

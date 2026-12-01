@@ -221,8 +221,15 @@ const sshAttemptsTailBudget int64 = 512 * 1024
 // the file fallbacks, keeping tests hermetic. When every source
 // fails, the error names each cause.
 func (s System) Attempts() ([]core.SSHAttempt, error) {
-	return s.attemptsAt(time.Now())
+	return withTimeout(attemptsTimeout, func() ([]core.SSHAttempt, error) {
+		return s.attemptsAt(time.Now())
+	})
 }
+
+// attemptsTimeout bounds one SSH attempt round. The journal and file
+// fallbacks are normally fast, but a blocked journal call must not
+// freeze the Users screen or the dashboard attention round.
+const attemptsTimeout = 10 * time.Second
 
 // attemptsAt is Attempts with the clock injected: traditional syslog
 // timestamps carry no year, so the auth-log parser needs a reference

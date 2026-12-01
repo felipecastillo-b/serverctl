@@ -5,11 +5,17 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-systemd/v22/dbus"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 )
+
+// systemBusTimeout bounds the connection and the two listing calls. A
+// hung system bus must degrade the Services screen and the attention
+// round with an error instead of blocking them indefinitely.
+const systemBusTimeout = 8 * time.Second
 
 // Units lists the systemd .service units known to the system, read
 // through the system D-Bus (ARCHITECTURE.md §3, Services module). Two
@@ -30,7 +36,8 @@ func (s System) Units() ([]core.Service, error) {
 		return nil, fmt.Errorf("collectors: systemd units require the live system bus: System is rooted at %q", s.root)
 	}
 
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), systemBusTimeout)
+	defer cancel()
 	conn, err := dbus.NewSystemConnectionContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("collectors: connect to system bus: %w", err)
