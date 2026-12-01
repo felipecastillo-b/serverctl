@@ -70,6 +70,9 @@ type Model struct {
 	width      int
 	height     int
 	now        time.Time
+	// identity is the "user@host" label rendered at the right of the
+	// header; empty when neither component is available.
+	identity string
 }
 
 // paletteActionKind distinguishes the context-action families the palette
@@ -135,6 +138,8 @@ func NewWithSystem(cfg config.Config, sys collectors.System) Model {
 		},
 		active: screens.Dashboard,
 		now:    time.Now(),
+
+		identity: headerIdentity(sys),
 	}
 }
 
@@ -583,19 +588,6 @@ func (m Model) contentWidth() int {
 		return w
 	}
 	return 0
-}
-
-// headerView renders the top bar with the program name and the top
-// screen's title, styled with the theme's primary color.
-func (m Model) headerView() string {
-	title := fmt.Sprintf(" serverctl › %s", m.topScreen().Title())
-	return lipgloss.NewStyle().
-		Background(m.theme.Primary).
-		Foreground(m.theme.Background).
-		Bold(true).
-		Width(m.width).
-		MaxWidth(m.width).
-		Render(title)
 }
 
 // footerView renders the bottom bar: a compact join of the global
