@@ -12,8 +12,8 @@ One SSH session, one binary: dashboard, processes, services and journal, storage
 network, packages, sessions and containers. Read-only by default, with every
 mutation whitelisted, confirmed, polkit-gated and audited.
 
-**Status:** [v0.12.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.12.0)
-(2026-11-30) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
+**Status:** [v0.13.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.13.0)
+(2026-12-01) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
 [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
 ## Why serverctl?
@@ -65,11 +65,12 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 
 ## Features
 
+- Host identity: `user@host` in the header, right-aligned and dropped cleanly on narrow terminals
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
 - Process list with sort/filter, mouse-wheel navigation, confirmed signal actions, and drill-down details
-- systemd services (start/stop/restart via D-Bus) with mouse-wheel navigation, a journal log viewer with keyboard/mouse selection, and drill-down details
-- Screen stack with detail views: process, unit and log-entry drill-down; `esc` pops
-- Palette actions: process signals and unit lifecycle, root-confirmed and audited
+- systemd services (start/stop/restart via D-Bus) with mouse-wheel navigation, a journal log viewer with keyboard/mouse selection and multi-line entry details, and drill-down details
+- Screen stack with scrollable detail views: process, unit and log-entry drill-down; `esc` pops
+- Palette actions: TERM/KILL/HUP process signals and unit lifecycle, root-confirmed and audited
 - Per-screen action keybindings via the `screen_keys` config section
 - Storage: disks, partitions and usage with sort/filter, threshold-colored usage, empty states, and mouse-wheel navigation
 - Network: interfaces, live traffic, listening ports and active connections, with a view switcher, sort/filter, empty states, and mouse-wheel navigation

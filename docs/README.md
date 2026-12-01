@@ -25,8 +25,23 @@ systemd headers (the app builds with cgo). On Arch:
 ```bash
 sudo pacman -S vhs   # pulls ttyd and ffmpeg
 make build
-vhs docs/demo.tape
 ```
+
+Record with a neutral identity. The header shows `user@host`, so the plain
+`vhs docs/demo.tape` would publish the recording account and machine name.
+Instead run the tape under a private user+mount namespace, with `USER` set and
+a bind-mounted fake `/proc/sys/kernel/hostname`; the header then reads
+`demo@serverctl-demo`:
+
+```bash
+echo serverctl-demo > /tmp/serverctl-demo-hostname
+USER=demo unshare -Ur -um sh -c \
+  'mount --bind /tmp/serverctl-demo-hostname /proc/sys/kernel/hostname && vhs docs/demo.tape'
+```
+
+This needs unprivileged user namespaces (the default on Arch). Running the tape
+without the wrapper still works, but it exposes your real `user@host` in every
+still and in the GIF.
 
 Run the tape from the repository root: it launches
 `./bin/serverctl -config docs/demo-config.yaml` and writes the GIF and the PNGs
@@ -35,6 +50,6 @@ cadences so the layout does not depend on the recording host's user config.
 
 The tape hides the shell prompt and the slow first systemd query, and filters
 the process list to root-owned processes so the stills do not expose the
-recording user's account name. The data is still host-specific: the dashboard
-shows the recording machine's CPU, memory, kernel and sensors. Retake the assets
-on a quiet host for a calmer hero.
+recording user's account name in the table. The data is still host-specific:
+the dashboard shows the recording machine's CPU, memory, kernel and sensors.
+Retake the assets on a quiet host for a calmer hero.
