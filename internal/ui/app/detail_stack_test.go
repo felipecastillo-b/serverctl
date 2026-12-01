@@ -1,12 +1,14 @@
 package app
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/felipecastillo-b/serverctl/internal/ui/screens"
+	"github.com/felipecastillo-b/serverctl/internal/ui/sidebar"
 )
 
 // pushDetail activates Processes and pushes the static detail the
@@ -136,5 +138,63 @@ func TestHelpShowsTopScreenHints(t *testing.T) {
 	}
 	if strings.Contains(view, "sort by cpu") {
 		t.Fatalf("help overlay lists the hidden base module's hints:\n%s", view)
+	}
+}
+
+// TestDetailScrollsFromTheShell drives the P2 scroll path end to end: a
+// pushed detail claims the wheel and the navigation keys inside the content
+// pane, the sidebar selection stays put, and esc still pops.
+func TestDetailScrollsFromTheShell(t *testing.T) {
+	m := newProcessesModel(t)
+	lines := make([]string, 60)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("line %02d", i+1)
+	}
+	m, _ = send(t, m, screens.OpenDetailMsg{Title: "Log entry", Lines: lines})
+
+	before := m.View()
+	if !strings.Contains(before, "line 01") {
+		t.Fatalf("pushed detail must start at the first line:\n%s", before)
+	}
+	if !strings.Contains(before, "of 60") {
+		t.Fatalf("pushed detail must show its overflow status:\n%s", before)
+	}
+
+	wheel := tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown,
+		X: sidebar.Width + 2, Y: 2}
+	m, _ = send(t, m, wheel)
+	after := m.View()
+	if after == before {
+		t.Fatal("the wheel must scroll a pushed detail")
+	}
+	if strings.Contains(after, "line 01") {
+		t.Errorf("one wheel notch must hide the first line:\n%s", after)
+	}
+	if got := m.sidebar.Selected(); got != screens.Processes {
+		t.Errorf("sidebar selection = %v after a detail scroll, want Processes", got)
+	}
+
+	m, _ = send(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	if view := m.View(); strings.Contains(view, "line 02") {
+		t.Errorf("the arrow key must scroll the detail too:\n%s", view)
+	}
+
+	m, _ = send(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	if len(m.stack) != 0 {
+		t.Fatalf("esc must still pop the detail, stack length = %d", len(m.stack))
+	}
+}
+
+// TestHelpShowsDetailScrollHints proves the help overlay exposes the detail
+// bindings while the detail owns the pane.
+func TestHelpShowsDetailScrollHints(t *testing.T) {
+	m := pushDetail(t)
+
+	m, _ = send(t, m, runesKey("?"))
+	view := m.View()
+	for _, want := range []string{"scroll", "page", "half page", "first/last"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("help overlay missing the detail hint %q:\n%s", want, view)
+		}
 	}
 }
