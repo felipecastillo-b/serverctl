@@ -331,18 +331,20 @@ func (m Model) handlePaletteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // openPalette rebuilds the palette items and opens it. The module titles
 // always come first so their indices match screens; when the top screen
-// reports a selected process, the TERM and KILL context actions follow,
+// reports a selected process, the TERM, KILL and HUP context actions follow,
 // and when it reports a selected unit, the Start/Stop/Restart lifecycle
 // actions follow; their paletteAction entries line up with those indices.
 func (m *Model) openPalette() {
-	items := make([]string, 0, len(m.screens)+5)
+	items := make([]string, 0, len(m.screens)+6)
 	for _, s := range m.screens {
 		items = append(items, s.Title())
 	}
 	m.paletteActions = nil
 	if targeter, ok := m.topScreen().(screens.SignalTargeter); ok {
 		if target, ok := targeter.SignalTarget(); ok {
-			for _, sig := range []actions.ProcessSignal{actions.SignalTerm, actions.SignalKill} {
+			for _, sig := range []actions.ProcessSignal{
+				actions.SignalTerm, actions.SignalKill, actions.SignalHup,
+			} {
 				items = append(items,
 					fmt.Sprintf("Send %s to pid %d (%s)", sig, target.PID, target.Name))
 				m.paletteActions = append(m.paletteActions,
