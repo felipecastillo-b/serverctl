@@ -59,7 +59,7 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 
 | | |
 |:---:|:---:|
-| ![Dashboard: CPU, memory, load, hardware and sensors](docs/assets/dashboard.png) | ![Processes: sortable table with filtering and signals](docs/assets/processes.png) |
+| ![Dashboard: attention panel, CPU, memory, load, hardware and sensors](docs/assets/dashboard.png) | ![Processes: sortable table with filtering and signals](docs/assets/processes.png) |
 | ![Services: systemd units with state and health summary](docs/assets/services.png) | ![Storage: mounts, filesystems and threshold-colored usage](docs/assets/storage.png) |
 | ![Network: interfaces, ports and connections with a view switcher](docs/assets/network.png) | |
 

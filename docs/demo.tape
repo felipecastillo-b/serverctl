@@ -70,7 +70,8 @@ Sleep 500ms
 Type "net"
 Sleep 500ms
 Enter
-Sleep 2s
+# The live network round can lag on a loaded host; give it time before the still.
+Sleep 4s
 Screenshot docs/assets/network.png
 
 # Quit hidden: the shell prompt must not be the GIF's last frame.

@@ -1,15 +1,18 @@
 # Docs assets
 
 The README hero GIF and screenshots are recorded from the live TUI with
-[VHS](https://github.com/charmbracelet/vhs). They are not mockups: the numbers
-are whatever the recording host reports.
+[VHS](https://github.com/charmbracelet/vhs). The dashboard, processes, storage
+and network captures are live: the numbers are whatever the recording host
+reports. The services capture (and the dashboard's failed-units row) uses a
+small systemd demo fixture because the recording host's manager was
+unresponsive during the capture; retake it on a healthy host for live units.
 
 ## Files
 
 | File | Contents |
 |------|----------|
 | `assets/demo.gif` | The README hero: dashboard, processes, services, storage, the command palette and network |
-| `assets/dashboard.png` | Dashboard |
+| `assets/dashboard.png` | Dashboard with the attention panel |
 | `assets/processes.png` | Processes, filtered to root-owned processes |
 | `assets/services.png` | systemd services |
 | `assets/storage.png` | Mounts and filesystem usage |
