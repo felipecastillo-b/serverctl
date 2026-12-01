@@ -26,6 +26,26 @@ type OpenDetailMsg struct {
 	Lines []string
 }
 
+// AttentionKind names the dashboard attention category a jump targets
+// (ARCHITECTURE.md §3/§6): failed units, full filesystems or failed SSH
+// attempts. The load row has no kind because the dashboard owns it.
+type AttentionKind string
+
+const (
+	AttentionFailedUnits AttentionKind = "failed-units"
+	AttentionFilesystems AttentionKind = "filesystems"
+	AttentionSSHAttempts AttentionKind = "ssh-attempts"
+)
+
+// NavKeys carries the resolved global navigation bindings the dashboard
+// shares with its attention panel: the panel shadows up/down/select while
+// it has an actionable row, so user overrides in `keys` keep working.
+type NavKeys struct {
+	Up     key.Binding
+	Down   key.Binding
+	Select key.Binding
+}
+
 // SignalTarget is the process a palette action can target.
 type SignalTarget struct {
 	PID  int
@@ -91,6 +111,7 @@ type Cadences struct {
 	Services          time.Duration
 	Logs              time.Duration
 	Storage           time.Duration
+	Attention         time.Duration
 	NetworkInterfaces time.Duration
 	NetworkSockets    time.Duration
 	Packages          time.Duration
@@ -107,6 +128,7 @@ func DefaultCadences() Cadences {
 		Services:          defaultServicesInterval,
 		Logs:              defaultLogsInterval,
 		Storage:           defaultStorageInterval,
+		Attention:         defaultAttentionInterval,
 		NetworkInterfaces: defaultNetInterval,
 		NetworkSockets:    defaultSocksInterval,
 		Packages:          defaultPackagesInterval,
@@ -186,12 +208,12 @@ type Screen interface {
 // section, passed to each screen that adopted overrides; absent screens
 // keep their built-in bindings.
 func All(th theme.Theme, sys collectors.System, cad Cadences,
-	screenKeys map[string]map[string]string) []Screen {
+	screenKeys map[string]map[string]string, nav NavKeys) []Screen {
 	out := make([]Screen, len(catalog))
 	for i, s := range catalog {
 		switch s.id {
 		case Dashboard:
-			out[i] = NewDashboard(sys, th)
+			out[i] = NewDashboard(sys, th, cad.Attention, nav)
 		case Processes:
 			out[i] = NewProcesses(sys, th, actions.Actor{}, screenKeys["processes"])
 		case Services:

@@ -21,6 +21,7 @@ func TestDefaultCadencesMatchBuiltinConstants(t *testing.T) {
 		Services:          5 * time.Second,
 		Logs:              time.Second,
 		Storage:           30 * time.Second,
+		Attention:         30 * time.Second,
 		NetworkInterfaces: 2 * time.Second,
 		NetworkSockets:    5 * time.Second,
 		Packages:          30 * time.Second,
@@ -42,6 +43,7 @@ func TestAllInjectsCadences(t *testing.T) {
 	cad.Services = 7 * time.Second
 	cad.Logs = 8 * time.Second
 	cad.Storage = 9 * time.Second
+	cad.Attention = 10 * time.Second
 	cad.NetworkInterfaces = 11 * time.Second
 	cad.NetworkSockets = 12 * time.Second
 	cad.Packages = 13 * time.Second
@@ -49,7 +51,7 @@ func TestAllInjectsCadences(t *testing.T) {
 	cad.UsersAttempts = 15 * time.Second
 	cad.Containers = 16 * time.Second
 
-	list := All(theme.Dark(), collectors.New("/nonexistent-fixtures"), cad, nil)
+	list := All(theme.Dark(), collectors.New("/nonexistent-fixtures"), cad, nil, NavKeys{})
 
 	if s := list[Services].(*services); s.interval != 7*time.Second {
 		t.Errorf("services interval = %v, want 7s", s.interval)
@@ -59,6 +61,9 @@ func TestAllInjectsCadences(t *testing.T) {
 	}
 	if s := list[Storage].(*storage); s.interval != 9*time.Second {
 		t.Errorf("storage interval = %v, want 9s", s.interval)
+	}
+	if s := list[Dashboard].(*dashboard); s.attentionInterval != 10*time.Second {
+		t.Errorf("dashboard attention interval = %v, want 10s", s.attentionInterval)
 	}
 	if s := list[Network].(*network); s.ifaceInterval != 11*time.Second || s.sockInterval != 12*time.Second {
 		t.Errorf("network intervals = %v/%v, want 11s/12s", s.ifaceInterval, s.sockInterval)
@@ -78,7 +83,7 @@ func TestAllInjectsCadences(t *testing.T) {
 // with a zero Cadences must boot every chain on the built-in defaults,
 // so a partially wired config can never stall a screen on a zero tick.
 func TestAllDefaultsWhenCadencesZero(t *testing.T) {
-	list := All(theme.Dark(), collectors.New("/nonexistent-fixtures"), Cadences{}, nil)
+	list := All(theme.Dark(), collectors.New("/nonexistent-fixtures"), Cadences{}, nil, NavKeys{})
 	want := DefaultCadences()
 
 	if s := list[Services].(*services); s.interval != want.Services {
@@ -89,6 +94,9 @@ func TestAllDefaultsWhenCadencesZero(t *testing.T) {
 	}
 	if s := list[Storage].(*storage); s.interval != want.Storage {
 		t.Errorf("storage interval = %v, want the default %v", s.interval, want.Storage)
+	}
+	if s := list[Dashboard].(*dashboard); s.attentionInterval != want.Attention {
+		t.Errorf("dashboard attention interval = %v, want the default %v", s.attentionInterval, want.Attention)
 	}
 	if s := list[Network].(*network); s.ifaceInterval != want.NetworkInterfaces || s.sockInterval != want.NetworkSockets {
 		t.Errorf("network intervals = %v/%v, want the defaults %v/%v",

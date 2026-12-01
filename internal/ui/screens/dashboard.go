@@ -38,27 +38,53 @@ type dashboard struct {
 	// keeps its last good values on screen and its note ages them.
 	lastGood map[string]time.Time
 	loaded   bool
+
+	// attention is the slow panel state of §3/§5: the three module
+	// listings, their independent errors and last-good stamps, the
+	// selected actionable row and the rendered geometry for mouse
+	// hit-testing.
+	attention attentionState
+	// nav carries the resolved global up/down/select bindings the panel
+	// shadows while it has an actionable row.
+	nav NavKeys
+	// attentionInterval is the panel's own slow cadence.
+	attentionInterval time.Duration
 }
 
 // NewDashboard builds the overview screen reading from sys and rendering
-// with th.
-func NewDashboard(sys collectors.System, th theme.Theme) Screen {
+// with th. attentionInterval is the slow attention chain cadence (zero
+// falls back to the built-in §3 default); nav is the resolved global
+// navigation keymap the attention panel shares.
+func NewDashboard(sys collectors.System, th theme.Theme, attentionInterval time.Duration, nav NavKeys) Screen {
+	if attentionInterval <= 0 {
+		attentionInterval = defaultAttentionInterval
+	}
 	return &dashboard{
-		sys:      sys,
-		theme:    th,
-		tracker:  &collectors.CPUTracker{},
-		lastGood: map[string]time.Time{},
+		sys:               sys,
+		theme:             th,
+		tracker:           &collectors.CPUTracker{},
+		lastGood:          map[string]time.Time{},
+		attention:         newAttentionState(),
+		nav:               nav.withDefaults(),
+		attentionInterval: attentionInterval,
 	}
 }
 
-// Init collects the first data round immediately.
-func (d *dashboard) Init() tea.Cmd { return d.collect() }
+// Init collects the first fast round and the first attention round
+// immediately, and arms the attention chain.
+func (d *dashboard) Init() tea.Cmd {
+	return tea.Batch(d.collect(), d.collectAttention(), d.tickAttention())
+}
 
 // Update re-collects on every refresh tick and stores finished rounds.
 func (d *dashboard) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case RefreshMsg:
 		return d, d.collect()
+	case attentionTickMsg:
+		return d, tea.Batch(d.collectAttention(), d.tickAttention())
+	case attentionDataMsg:
+		d.applyAttention(msg)
 	case dashboardDataMsg:
 		d.loaded = true
 		// The errs map is per-round state — a section that recovered
@@ -158,13 +184,14 @@ func (d *dashboard) collect() tea.Cmd {
 // Title implements Screen.
 func (d *dashboard) Title() string { return "Dashboard" }
 
-// UpdateKey never claims a key: the dashboard binds no screen-local keys.
+// UpdateKey never claims a key in the data slice: the attention
+// selection arrives with the panel render.
 func (d *dashboard) UpdateKey(tea.KeyMsg) (Screen, tea.Cmd, bool) { return d, nil, false }
 
-// UpdateMouse never claims a mouse event.
+// UpdateMouse never claims a mouse event in the data slice.
 func (d *dashboard) UpdateMouse(tea.MouseMsg) (Screen, tea.Cmd, bool) { return d, nil, false }
 
-// Hints implements Screen: the dashboard binds no screen-local keys in M2.
+// Hints implements Screen: the panel's hints arrive with the selection.
 func (d *dashboard) Hints() []key.Binding { return nil }
 
 // View renders the overview panels within the given bounds.

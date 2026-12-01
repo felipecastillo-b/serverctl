@@ -110,7 +110,7 @@ func NewWithSystem(cfg config.Config, sys collectors.System) Model {
 	_ = global.ApplyOverrides(cfg.Keys)
 
 	th := theme.FromName(cfg.Theme)
-	list := screens.All(th, sys, cadences(cfg), cfg.ScreenKeys)
+	list := screens.All(th, sys, cadences(cfg), cfg.ScreenKeys, navKeys(global))
 	titles := make([]string, len(list))
 	for i, s := range list {
 		titles[i] = s.Title()
@@ -155,6 +155,7 @@ func cadences(cfg config.Config) screens.Cadences {
 		Services:          cfg.Cadence(config.IntervalServices),
 		Logs:              cfg.Cadence(config.IntervalLogs),
 		Storage:           cfg.Cadence(config.IntervalStorage),
+		Attention:         cfg.Cadence(config.IntervalAttention),
 		NetworkInterfaces: cfg.Cadence(config.IntervalNetworkInterfaces),
 		NetworkSockets:    cfg.Cadence(config.IntervalNetworkSockets),
 		Packages:          cfg.Cadence(config.IntervalPackages),
@@ -162,6 +163,13 @@ func cadences(cfg config.Config) screens.Cadences {
 		UsersAttempts:     cfg.Cadence(config.IntervalUsersAttempts),
 		Containers:        cfg.Cadence(config.IntervalContainers),
 	}
+}
+
+// navKeys forwards the resolved global navigation bindings to the
+// dashboard's attention panel, so user overrides in `keys` keep working
+// there (ARCHITECTURE.md §6).
+func navKeys(global keys.Global) screens.NavKeys {
+	return screens.NavKeys{Up: global.Up, Down: global.Down, Select: global.Select}
 }
 
 // Init starts the refresh ticker AND the active screen's initial data
@@ -196,6 +204,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// the pushed screen's Init is the only command to return.
 		m.stack = append(m.stack, screens.NewDetail(msg.Title, msg.Lines))
 		return m, m.topScreen().Init()
+
 	case tea.KeyMsg:
 		return m.handleKey(msg)
 	case tea.MouseMsg:
