@@ -231,7 +231,7 @@ issue labeled `bug`.
 | Attention | Failed SSH attempts are bounded by the Users collector's 200-entry window, so the panel count is a lower bound on a very busy host | by design (P3) |
 | Keybindings | Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in; `screen_keys` covers action bindings only | by design (M13) |
 | Delivery | AUR publication blocked — registrations are disabled on the site; the parked PKGBUILD tracks release metadata only | blocked |
-| Delivery | Released binaries are dynamically linked and require glibc 2.34 (verified on v0.12.0); a static/musl build is proposed (P4) | open |
+| Delivery | Released binaries are dynamically linked and require glibc 2.34 (verified on v0.12.0); the static/musl proposal (P4) was cancelled on 2026-12-01 and the floor is accepted by design | by design |
 
 ## 4. Proposed milestones (v0.8.0 onward)
 
@@ -240,8 +240,10 @@ vet, lint and tests are green, statement coverage is 87.6%, and the running
 TUI measured around 1–2% CPU and 16–20 MB RSS on the audit host. A post-P3
 field report separated the TUI cost from the daemon cost: `ListUnitFiles` on
 every Services refresh and attention round burns ~1.4–1.8 s of systemd PID1
-CPU per call on the same host, so P3.5 delivered polling efficiency ahead of P4.
-The other gaps are first impression, distribution and a few daily-use
+CPU per call on the same host, so P3.5 delivered polling efficiency first.
+P4 (real portability) was evaluated afterwards and cancelled: the maintainer
+accepts the current systemd and glibc scope. The other gaps are first
+impression, distribution and a few daily-use
 affordances. The queue below is ordered by return on effort, not by version;
 each item becomes a GitHub Issue — and a milestone when it spans several
 PRs — before implementation. Everything here is a proposal: the maintainer
@@ -278,11 +280,14 @@ the named document before code.
       warm-up, while the ENABLED column still populated. `ListUnitFilesByPatterns` with `*.service` still costs
       ~0.8–1.1 s, so filtering alone was not enough. **architecture** §3/§5;
       §3 known-limitations row updated. Shipped in v0.14.2.
-- [ ] **P4 — Real portability** (build): remove the glibc 2.34 floor
-      from released binaries with a static/musl build; validate
-      `sdjournal`'s build-time headers and runtime `dlopen`; smoke-test
-      on Alpine and an older-glibc host. v0.12.0 binaries require
-      `GLIBC_2.34` (verified with `objdump -T`).
+- **P4 — Real portability** — cancelled 2026-12-01 (not planned). The
+      maintainer accepts the current scope: systemd hosts with glibc 2.34+.
+      A static/musl build conflicts with `sdjournal`'s runtime `dlopen`:
+      static musl cannot dynamically load a library, and a static glibc
+      binary aborts on a host with an older glibc. Non-systemd hosts lack
+      the Services and journal surface the product is built around, so
+      broadening the OS matrix would not make the result useful. Revisit
+      only by explicit maintainer decision.
 - [ ] **P5 — Repository and CI trust** (CI/docs): `go test -race`,
       `govulncheck`, published coverage, `SECURITY.md`, issue/PR
       templates, and dependency updates.

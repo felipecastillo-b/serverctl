@@ -49,7 +49,7 @@ no multi-host view; see [Out of scope](ROADMAP.md#5-out-of-scope).
 
 | Method | How | Notes |
 |--------|-----|-------|
-| **Prebuilt binary** (recommended) | Download `serverctl_<version>_linux_amd64.tar.gz` or `serverctl_<version>_linux_arm64.tar.gz` from [Releases](https://github.com/felipecastillo-b/serverctl/releases), unpack it, and put `serverctl` on your `PATH` | Linux amd64/arm64. Released binaries currently need glibc 2.34+; a static build is proposed (P4). |
+| **Prebuilt binary** (recommended) | Download `serverctl_<version>_linux_amd64.tar.gz` or `serverctl_<version>_linux_arm64.tar.gz` from [Releases](https://github.com/felipecastillo-b/serverctl/releases), unpack it, and put `serverctl` on your `PATH` | Linux amd64/arm64. Released binaries need glibc 2.34+; build from source on older hosts. |
 | **From source** | `git clone https://github.com/felipecastillo-b/serverctl.git && cd serverctl && make build` | Go 1.24+ and the systemd headers: `systemd-libs` on Arch, `libsystemd-dev` on Debian/Ubuntu. |
 | **AUR** | — | Not published: AUR registrations are disabled; the PKGBUILD is parked in `packaging/aur/`. |
 
