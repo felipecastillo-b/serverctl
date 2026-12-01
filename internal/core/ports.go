@@ -8,11 +8,9 @@ package core
 import "errors"
 
 // UnitLister is the Services module's read port: one snapshot of the
-// services the Services screen lists. collectors.System implements it
-// over the system D-Bus and its doc comment owns the exact listing
-// strategy — which units make the snapshot — since that is collector
-// territory and shifts with systemd's two listings (loaded units,
-// unit files); the screen consumes the port on its refresh cadence
+// services the Services screen lists. collectors.UnitCache implements it
+// by merging live ListUnits state with ListUnitFiles metadata cached for
+// a slow TTL; the screen consumes the port on its refresh cadence
 // (ARCHITECTURE.md §3).
 type UnitLister interface {
 	Units() ([]Service, error)

@@ -225,6 +225,9 @@ type Screen interface {
 func All(th theme.Theme, sys collectors.System, cad Cadences,
 	screenKeys map[string]map[string]string, nav NavKeys) []Screen {
 	out := make([]Screen, len(catalog))
+	// One cache serves the Services screen for the whole session: live
+	// ListUnits state every round, ListUnitFiles metadata on a slow TTL.
+	unitCache := collectors.NewUnitCache(sys)
 	for i, s := range catalog {
 		switch s.id {
 		case Dashboard:
@@ -232,9 +235,11 @@ func All(th theme.Theme, sys collectors.System, cad Cadences,
 		case Processes:
 			out[i] = NewProcesses(sys, th, actions.Actor{}, screenKeys["processes"])
 		case Services:
-			// collectors.System implements core.UnitLister over D-Bus
-			// and actions.Actor implements core.UnitManager (m4a).
-			out[i] = NewServices(sys, th, actions.Actor{}, cad.Services, screenKeys["services"])
+			// collectors.UnitCache implements core.UnitLister by
+			// merging live ListUnits state with cached ListUnitFiles
+			// metadata; actions.Actor implements core.UnitManager
+			// (m4a).
+			out[i] = NewServices(unitCache, th, actions.Actor{}, cad.Services, screenKeys["services"])
 		case Logs:
 			// collectors.System implements core.JournalReader over
 			// sdjournal (m4c).

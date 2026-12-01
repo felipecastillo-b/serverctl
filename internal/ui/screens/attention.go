@@ -150,12 +150,15 @@ func (d *dashboard) tickAttention() tea.Cmd {
 
 // collectAttention gathers the three slow sources asynchronously, each
 // with its own error so a failed source keeps its last good data (§5).
-// Load and the core count are not collected here: the dashboard's 2 s
-// snapshot already owns them and the load row reads that live state.
+// Units are read through LoadedUnits (ListUnits only): failed units are
+// always loaded, and the attention round must not pay the ListUnitFiles
+// cost that the Services screen caches. Load and the core count are not
+// collected here: the dashboard's 2 s snapshot already owns them and the
+// load row reads that live state.
 func (d *dashboard) collectAttention() tea.Cmd {
 	return func() tea.Msg {
 		return collectAttentionRound(
-			d.sys.Units, d.sys.Filesystems, d.sys.Attempts,
+			d.sys.LoadedUnits, d.sys.Filesystems, d.sys.Attempts,
 			attentionCollectionTimeout,
 		)
 	}
