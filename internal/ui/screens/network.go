@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/felipecastillo-b/serverctl/internal/collectors"
 	"github.com/felipecastillo-b/serverctl/internal/core"
@@ -69,6 +70,9 @@ const (
 	netInterfaces netView = iota
 	netPorts
 	netConnections
+
+	// netViewCount is how many listings the view key cycles.
+	netViewCount = 3
 )
 
 func (v netView) String() string {
@@ -79,6 +83,18 @@ func (v netView) String() string {
 		return "connections"
 	default:
 		return "interfaces"
+	}
+}
+
+// label is the switcher spelling of a view.
+func (v netView) label() string {
+	switch v {
+	case netPorts:
+		return "Ports"
+	case netConnections:
+		return "Connections"
+	default:
+		return "Interfaces"
 	}
 }
 
@@ -426,7 +442,14 @@ func (s *network) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.netLoaded = true
 			s.netLastGood = time.Now()
 		}
-		s.reapply()
+		// Only the active view's rows need re-deriving: the other
+		// half's cadence must not re-filter, re-sort and re-row the
+		// whole connections listing while the interfaces view is on
+		// screen. Cycling views reapplies the new active view from the
+		// latest round.
+		if s.view == netInterfaces {
+			s.reapply()
+		}
 	case sockDataMsg:
 		s.listenErr = msg.listenErr
 		s.connErr = msg.connErr
@@ -440,7 +463,9 @@ func (s *network) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.connsLoaded = true
 			s.connsLastGood = time.Now()
 		}
-		s.reapply()
+		if s.view != netInterfaces {
+			s.reapply()
+		}
 	}
 	return s, nil
 }
@@ -501,11 +526,22 @@ func (s *network) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		return s, nil, true
 	}
 
+	// esc first clears an applied filter; a second esc then falls through
+	// to the shell. Closing the input itself keeps the filter applied, so
+	// clearing is an explicit second step instead of a silent loss (the
+	// storage screen's story).
+	if msg.String() == "esc" && strings.TrimSpace(s.filter.Value()) != "" {
+		s.filter.SetValue("")
+		s.reapply()
+		return s, nil, true
+	}
+
 	switch s.view {
 	case netPorts:
 		if key.Matches(msg, s.keys.SortPort) {
 			s.portDesc = !s.portDesc
 			s.reapply()
+			s.landOnFirstRow()
 			return s, nil, true
 		}
 	case netConnections:
@@ -548,30 +584,66 @@ func (s *network) claimNav(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 	return s, cmd, true
 }
 
-// UpdateMouse lets a left press select the clicked table row: the
-// exact parity of the up/down keys. Clicks outside the table fall
-// through to the shell.
+// netTableTop is the content-pane row where the table starts: row 0
+// belongs to the view switcher, so mouse rows offset by one.
+const netTableTop = 1
+
+// UpdateMouse handles the wheel and left clicks on the table. The wheel
+// moves the selection by tableWheelStep rows, clamped at both ends —
+// the exact navigation the arrow keys offer — and a left press selects
+// the clicked row, the same parity. The switcher above the table and
+// the filter/status lines below it keep their own rows, so presses
+// there fall through to the shell.
 func (s *network) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 	event := tea.MouseEvent(msg)
-	if event.Action != tea.MouseActionPress || event.Button != tea.MouseButtonLeft {
+	if event.X < 0 || event.Y < netTableTop {
+		return s, nil, false
+	}
+	if event.Action != tea.MouseActionPress {
 		return s, nil, false
 	}
 	if s.lastWidth <= 0 {
 		return s, nil, false
 	}
-	row, ok := tableRowAt(s.table, s.columnsFor(s.lastWidth), event.X, event.Y)
+	switch event.Button {
+	case tea.MouseButtonWheelUp, tea.MouseButtonWheelDown:
+		// The table owns its header plus the viewport rows; the rows
+		// below it belong to the filter and status lines.
+		if event.Y > s.table.Height()+netTableTop {
+			return s, nil, false
+		}
+		if event.Button == tea.MouseButtonWheelUp {
+			s.scrollRows(-tableWheelStep)
+		} else {
+			s.scrollRows(tableWheelStep)
+		}
+		return s, nil, true
+	}
+	if event.Button != tea.MouseButtonLeft {
+		return s, nil, false
+	}
+	row, ok := tableRowAt(s.table, s.columnsFor(s.lastWidth), event.X, event.Y-netTableTop)
 	if !ok {
 		return s, nil, false
 	}
 	// Move by the delta instead of SetCursor: the widget's SetCursor
 	// recomputes the window around the new cursor, while the move methods
 	// keep the visible window stable.
-	if delta := row - s.table.Cursor(); delta > 0 {
-		s.table.MoveDown(delta)
-	} else if delta < 0 {
-		s.table.MoveUp(-delta)
-	}
+	s.scrollRows(row - s.table.Cursor())
 	return s, nil, true
+}
+
+// scrollRows moves the table selection by delta rows; the widget clamps
+// at both ends. An empty listing ignores the move.
+func (s *network) scrollRows(delta int) {
+	if delta == 0 || len(s.table.Rows()) == 0 {
+		return
+	}
+	if delta > 0 {
+		s.table.MoveDown(delta)
+		return
+	}
+	s.table.MoveUp(-delta)
 }
 
 // cycleView advances the rendered listing: `v` walks interfaces →
@@ -584,7 +656,7 @@ func (s *network) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 // different entities, so there is no row identity to preserve across
 // the cycle.
 func (s *network) cycleView() {
-	s.view = (s.view + 1) % 3
+	s.view = (s.view + 1) % netViewCount
 	s.table.SetRows(nil)                          // old-shaped rows must not meet the new columns
 	s.table.SetColumns(s.columnsFor(s.lastWidth)) // safe on an empty table
 	s.reapply()                                   // rows for the new view, cursor to the top
@@ -602,6 +674,7 @@ func (s *network) applyIfaceSort(k ifaceSortKey) {
 		s.ifaceDesc = k != ifaceSortName
 	}
 	s.reapply()
+	s.landOnFirstRow()
 }
 
 // applyConnSort switches the connections sort column, flipping the
@@ -615,6 +688,21 @@ func (s *network) applyConnSort(k connSortKey) {
 		s.connDesc = false
 	}
 	s.reapply()
+	s.landOnFirstRow()
+}
+
+// landOnFirstRow parks the cursor on the first row of a freshly sorted
+// view: the new order is what the sort key asked to see, so the cursor
+// lands at its top instead of riding a stale row identity deep into the
+// list (the processes and services readability rule).
+func (s *network) landOnFirstRow() {
+	if len(s.table.Rows()) == 0 {
+		return
+	}
+	// SetCursor(0) recomputes the widget's window around the new first
+	// row and anchorTableCursor normalizes its private offset.
+	s.table.SetCursor(0)
+	anchorTableCursor(&s.table)
 }
 
 // reapply re-derives the displayed rows of the ACTIVE view from the
@@ -987,7 +1075,80 @@ func (s *network) Hints() []key.Binding {
 	return s.keys.hints()
 }
 
-// View renders the active table with a filter line and a status line.
+// renderNetTab renders one switcher tab. The active tab carries the
+// primary background and a ▸ marker, so the current view reads with or
+// without color; both markers occupy two cells, keeping the bar from
+// shifting as the active tab moves.
+func renderNetTab(v netView, active bool, th theme.Theme) string {
+	marker := "  "
+	style := lipgloss.NewStyle().Foreground(th.Muted).Padding(0, 1)
+	if active {
+		marker = "▸ "
+		style = lipgloss.NewStyle().
+			Background(th.Primary).
+			Foreground(th.Background).
+			Bold(true).
+			Padding(0, 1)
+	}
+	return style.Render(marker + v.label())
+}
+
+// viewBar renders the view switcher above the table: all three listings
+// with the active one marked, plus the configured cycle key. When the
+// pane is too narrow for the full bar it degrades to the active tab
+// alone, so the active view can never be clipped away with the trailing
+// tabs.
+func (s *network) viewBar(width int, muted lipgloss.Style) string {
+	if width <= 0 {
+		return ""
+	}
+	parts := make([]string, 0, netViewCount)
+	for _, v := range []netView{netInterfaces, netPorts, netConnections} {
+		parts = append(parts, renderNetTab(v, v == s.view, s.theme))
+	}
+	key := s.keys.CycleView.Help().Key
+	full := strings.Join(parts, " ")
+	if line := full + "  " + muted.Render(key+" next view"); lipgloss.Width(line) <= width {
+		return line
+	}
+	if lipgloss.Width(full) <= width {
+		return full
+	}
+	active := renderNetTab(s.view, true, s.theme)
+	position := muted.Render(fmt.Sprintf(" %d/%d", int(s.view)+1, netViewCount))
+	if line := active + position + "  " + muted.Render(key+" next"); lipgloss.Width(line) <= width {
+		return line
+	}
+	if line := active + position; lipgloss.Width(line) <= width {
+		return line
+	}
+	return ansi.Truncate(active, width, "…")
+}
+
+// activeState reports the active view's first-round state and row
+// count, the pair the empty-state guard needs.
+func (s *network) activeState() (loaded bool, rowCount int) {
+	switch s.view {
+	case netPorts:
+		return s.listenersLoaded, len(s.portView)
+	case netConnections:
+		return s.connsLoaded, len(s.connView)
+	default:
+		return s.netLoaded, len(s.ifaceView)
+	}
+}
+
+// emptyMessage names why the active view is empty: no round listed
+// anything, or the active filter kept none.
+func (s *network) emptyMessage() string {
+	if q := strings.TrimSpace(s.filter.Value()); q != "" {
+		return fmt.Sprintf("no %s match %q", s.view, q)
+	}
+	return fmt.Sprintf("no %s collected", s.view)
+}
+
+// View renders the view switcher, the active table with a filter line
+// and a status line.
 func (s *network) View(width, height int) string {
 	if width != s.lastWidth {
 		s.lastWidth = width
@@ -997,7 +1158,7 @@ func (s *network) View(width, height int) string {
 		s.table.SetRows(s.rowsFor(s.lastWidth))
 	}
 
-	body := height - 1 // status line
+	body := height - 2 // view switcher + status line
 	if s.filtering {
 		body--
 	}
@@ -1009,14 +1170,19 @@ func (s *network) View(width, height int) string {
 	muted := lipgloss.NewStyle().Foreground(s.theme.Muted)
 	danger := lipgloss.NewStyle().Foreground(s.theme.Danger)
 
-	lines := []string{s.table.View()}
+	tableView := s.table.View()
+	if loaded, rowCount := s.activeState(); loaded && rowCount == 0 && body > 1 {
+		tableView = emptyTableView(tableView, body, s.emptyMessage(), width, muted)
+	}
+
+	lines := []string{s.viewBar(width, muted), tableView}
 	if s.filtering {
 		lines = append(lines, s.filter.View())
 	}
 	lines = append(lines, s.statusLine(muted, danger))
 
-	// The table renders its own rows; the status line is plain, so the
-	// composed height matches body+2 by construction.
+	// The table renders its own rows; the switcher and status line are
+	// plain, so the composed height matches height by construction.
 	if height > 0 && len(lines) > height {
 		lines = lines[:height]
 	}

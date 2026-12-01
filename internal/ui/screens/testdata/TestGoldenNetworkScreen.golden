@@ -1,0 +1,24 @@
+ ▸ Interfaces     Ports     Connections   v next view
+IFACE      STATE  ADDRESSES                             RX         TX         RX/s       TX/s       
+eth0       up     192.168.1.10,fe80::1                  117.7 MiB  94.2 MiB   0.0 B/s    0.0 B/s    
+lo         up     127.0.0.1,::1                         4.8 GiB    4.8 GiB    0.0 B/s    0.0 B/s    
+tun0       down                                         0 B        0 B        0.0 B/s    0.0 B/s    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+3 interfaces · sort name ↑

@@ -41,6 +41,16 @@ func TestGoldenStorageScreen(t *testing.T) {
 	golden.RequireEqual(t, []byte(s.View(100, 24)))
 }
 
+// TestGoldenNetworkScreen freezes the network view at 100x24: the view
+// switcher with its active tab, the three interface rows in name order,
+// and the listing summary.
+func TestGoldenNetworkScreen(t *testing.T) {
+	s := newNetworkScreen(t,
+		&fakeNetLister{ifaces: netFixture},
+		&fakeSockLister{listeners: portsFixture, conns: connsFixture})
+	golden.RequireEqual(t, []byte(s.View(100, 24)))
+}
+
 // TestGoldenLogsScreen freezes the journal view at 100x24: the three
 // fixture lines with their fixed timestamps and the following summary.
 func TestGoldenLogsScreen(t *testing.T) {
