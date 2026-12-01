@@ -52,9 +52,9 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 | Module | Data source | Refresh cadence |
 |--------|-------------|-----------------|
 | Dashboard / overview | Aggregated CPU, memory, load, uptime, kernel, hardware | 2 s default (config `refresh_seconds`) |
-| Attention panel (dashboard) | Failed `.service` units, filesystems, failed SSH attempts; load and core count from the dashboard snapshot | 30 s default (config `intervals.attention`) |
+| Attention panel (dashboard) | Failed `.service` units (`ListUnits` only), filesystems, failed SSH attempts; load and core count from the dashboard snapshot | 30 s default (config `intervals.attention`) |
 | Processes | `/proc/<pid>/` | 2 s default (config `refresh_seconds`) |
-| Services | systemd D-Bus API (`ListUnits`) | 5 s default (config `intervals.services`) |
+| Services | systemd D-Bus API (`ListUnits` every round; `ListUnitFiles` cached for 5 min) | 5 s default (config `intervals.services`) |
 | Logs | journal via `sdjournal` | follow, 1 s default (config `intervals.logs`) |
 | Storage | `/proc/mounts`, `statfs`, `/proc/diskstats` | 30 s default (config `intervals.storage`) |
 | Network | `/proc/net/dev`, sysfs | 2 s default (config `intervals.network.interfaces`) |
@@ -66,7 +66,7 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 | Sensors | `/sys/class/hwmon` | each dashboard round (`refresh_seconds`) |
 | System info | `/proc/cpuinfo`, `uname`, DMI sysfs | each dashboard round (`refresh_seconds`) |
 
-Dashboard and Processes ride the shell-wide `refresh_seconds` ticker; every other chain is self-ticked with its own default, and the config file's `intervals` section overrides any of them (per-key merge in seconds, minimum 1). The attention panel is the dashboard's own slow chain: units, filesystems and SSH attempts refresh on `intervals.attention` (30 s default) and the chain dies when the dashboard is left, while the load row reads the live 2 s snapshot instead of waiting for the slow round.
+Dashboard and Processes ride the shell-wide `refresh_seconds` ticker; every other chain is self-ticked with its own default, and the config file's `intervals` section overrides any of them (per-key merge in seconds, minimum 1). Services refreshes live state with `ListUnits` on every round and caches the expensive `ListUnitFiles` enablement metadata for five minutes (single-flight, last-good on failure); the attention panel reads only `ListUnits`, because failed units are always loaded and the panel must not pay the file-listing cost. The attention panel is the dashboard's own slow chain: units, filesystems and SSH attempts refresh on `intervals.attention` (30 s default) and the chain dies when the dashboard is left, while the load row reads the live 2 s snapshot instead of waiting for the slow round.
 
 Sensors arrive pre-ordered by dashboard usefulness (CPU headline temps first, unknown chips last); the Sensors collector owns the ordering, and the Dashboard renders its slice unmodified.
 
@@ -172,6 +172,7 @@ type ContainerList struct {
 - Results arrive as typed messages (e.g., `ProcessesUpdatedMsg`, `ActionResultMsg`) routed by the root model to the owning screen.
 - Panels render explicit loading, error and stale states: the muted loading state covers a first round, the CPU panel says `measuring…` until its second sample supplies a baseline, and a failed round keeps the last good data on screen while the panel's status note carries the round error plus the age of that data (`stale 45s`), clearing both on the next good round; a failed collection degrades one panel, never the program.
 - The dashboard attention chain applies the same rules per source: a failed units, filesystems or SSH round keeps that source's last good rows under its error and stale age while the other categories keep rendering; a good source moves to the new round. The load row is derived from the live snapshot, so a slow source never freezes it.
+- Services splits live state from file metadata: `ListUnits` runs on every 5 s round; `ListUnitFiles` is cached for five minutes, concurrent rounds share one refresh, and a failed refresh keeps the last good enablement listing for another TTL. The attention panel reads loaded units only, so it never pays the file-listing cost.
 
 ## 6. Navigation & input
 
@@ -215,7 +216,7 @@ Prefer kernel interfaces over shelling out. When a command is unavoidable (the `
 | Network interfaces | `/proc/net/dev`, sysfs, netlink | `ip -j address` (fixed argv) |
 | Ports / connections | `/proc/net/{tcp,tcp6,udp,udp6}` | `ss` (fixed argv) |
 | Processes | `/proc/<pid>/` | — |
-| Services | systemd D-Bus API (`go-systemd`) | — |
+| Services | systemd D-Bus API (`ListUnits`; `ListUnitFiles` cached for 5 min) | — |
 | Journal | `sdjournal` API | — |
 | Installed package count (pacman) | pacman local database directory (`/var/lib/pacman/local`) | `pacman -Qq` (fixed argv, timeout) |
 | Installed package count (dpkg) | dpkg package database (`/var/lib/dpkg/status`) | — |
@@ -239,6 +240,7 @@ The dependency list is deliberately short; every entry must justify its place.
 ## 10. Testing strategy
 
 - Parsers (`/proc`, `/sys`, pacman output) are tested with golden files under `testdata/`.
+- The Services unit-file cache is tested with injected clocks and call counters: live `ListUnits` runs every round, `ListUnitFiles` only on TTL expiry, concurrent rounds share one refresh, and a failed refresh keeps the last good file state.
 - TUI flows are tested with `teatest`: drive messages in, assert the rendered view.
 - `internal/actions` sits behind interfaces so tests run against fakes — no test mutates a real system; CI runs build, vet, lint, and test on every pull request.
 
