@@ -30,6 +30,7 @@ const (
 	IntervalServices          = "services"
 	IntervalLogs              = "logs"
 	IntervalStorage           = "storage"
+	IntervalAttention         = "attention"
 	IntervalNetworkInterfaces = "network.interfaces"
 	IntervalNetworkSockets    = "network.sockets"
 	IntervalPackages          = "packages"
@@ -75,6 +76,7 @@ func DefaultIntervals() map[string]int {
 		IntervalServices:          5,
 		IntervalLogs:              1,
 		IntervalStorage:           30,
+		IntervalAttention:         30,
 		IntervalNetworkInterfaces: 2,
 		IntervalNetworkSockets:    5,
 		IntervalPackages:          30,

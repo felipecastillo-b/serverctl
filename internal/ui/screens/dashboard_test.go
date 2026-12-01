@@ -13,22 +13,25 @@ import (
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
 
-// collectOnce runs the dashboard's collect command synchronously and feeds
-// the result back through Update, mimicking one refresh round.
+// collectOnce runs the dashboard's fast collect command synchronously and
+// feeds the result back through Update, mimicking one refresh round. It
+// calls the collect leg directly instead of Init: Init now also arms the
+// slow attention chain (whose tick would stall the test) and the attention
+// collection, which reaches the system bus and the journal.
 func collectOnce(t *testing.T, s Screen) Screen {
 	t.Helper()
-	cmd := s.Init()
-	if cmd == nil {
-		t.Fatal("Init must return the collection command")
+	d, ok := s.(*dashboard)
+	if !ok {
+		t.Fatalf("collectOnce expects a dashboard, got %T", s)
 	}
-	updated, _ := s.Update(cmd())
+	updated, _ := d.Update(d.collect()())
 	return updated
 }
 
 func TestDashboardDegradesOnBrokenSystem(t *testing.T) {
 	// A system rooted at a path with no procfs: every section must render
 	// its "n/a" state instead of failing. Collection must not panic.
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen = collectOnce(t, screen)
 
 	view := screen.View(100, 40)
@@ -38,7 +41,7 @@ func TestDashboardDegradesOnBrokenSystem(t *testing.T) {
 }
 
 func TestDashboardRendersCollectedData(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 
 	screen, _ = screen.Update(dashboardDataMsg{
 		snapshot: core.ServerSnapshot{
@@ -62,7 +65,7 @@ func TestDashboardRendersCollectedData(t *testing.T) {
 }
 
 func TestDashboardShowsSectionErrorNextToHealthySections(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 
 	screen, _ = screen.Update(dashboardDataMsg{
 		snapshot: core.ServerSnapshot{Hostname: "buildbox", Uptime: time.Hour},
@@ -79,7 +82,7 @@ func TestDashboardShowsSectionErrorNextToHealthySections(t *testing.T) {
 }
 
 func TestDashboardRefreshMsgTriggersCollection(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	_, cmd := screen.Update(RefreshMsg(time.Now()))
 	if cmd == nil {
 		t.Error("RefreshMsg must trigger a new collection command")
@@ -87,7 +90,7 @@ func TestDashboardRefreshMsgTriggersCollection(t *testing.T) {
 }
 
 func TestDashboardNoSensorsMessage(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(dashboardDataMsg{errs: map[string]error{}})
 
 	view := screen.View(100, 40)
@@ -120,7 +123,7 @@ func dashboardRound() dashboardDataMsg {
 // dashboard used to overwrite the whole snapshot with the fresh
 // round's zeros, the one screen that lost last-good data on failure.
 func TestDashboardFailedSectionKeepsLastGoodValues(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(dashboardRound())
 
 	// The next round fails CPU but succeeds elsewhere; its snapshot
@@ -157,7 +160,7 @@ func TestDashboardFailedSectionKeepsLastGoodValues(t *testing.T) {
 // once a failed section's round succeeds again, the error and the
 // stale fragment disappear and the fresh values render plain.
 func TestDashboardRecoveredSectionClearsStaleNote(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(dashboardRound())
 
 	failed := dashboardRound()
@@ -183,7 +186,7 @@ func TestDashboardRecoveredSectionClearsStaleNote(t *testing.T) {
 // case: a section that fails before any good round has no values to
 // keep, so only the error renders — no age for data that never was.
 func TestDashboardFirstRoundFailureHasNoStaleNote(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	failed := dashboardRound()
 	failed.snapshot.CPU = core.CPUInfo{}
 	failed.errs = map[string]error{"cpu": errors.New("boom")}
@@ -208,7 +211,7 @@ func TestDashboardLoadInlinesWindowsAndNormalizesByCores(t *testing.T) {
 	round.snapshot.CPU.Cores = 2
 	round.snapshot.CPU.PerCPU = []float64{50, 50}
 
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(round)
 	view := screen.View(100, 40)
 
@@ -231,7 +234,7 @@ func TestDashboardLoadWithoutCoresFallsBackToPlainWindows(t *testing.T) {
 	round.snapshot.CPU = core.CPUInfo{}
 	round.errs = map[string]error{"cpu": errors.New("boom")}
 
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(round)
 	view := screen.View(100, 40)
 
@@ -252,7 +255,7 @@ func TestDashboardCPUMeasuresBeforeBaseline(t *testing.T) {
 	round := dashboardRound()
 	round.snapshot.CPU = core.CPUInfo{Model: "Test CPU", Cores: 4, PerCPU: []float64{0, 0, 0, 0}}
 
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(round)
 
 	view := screen.View(100, 40)
@@ -277,7 +280,7 @@ func TestDashboardCPURendersBarsPerCoreUpToEightCores(t *testing.T) {
 		Measured: true,
 	}
 
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(round)
 	view := screen.View(100, 40)
 
@@ -312,7 +315,7 @@ func TestDashboardCPUUsesHeatmapAboveEightCores(t *testing.T) {
 		Measured: true,
 	}
 
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(round)
 	view := screen.View(100, 40)
 
@@ -337,7 +340,7 @@ func TestDashboardCPUHeatmapWrapsAtNarrowWidth(t *testing.T) {
 	round := dashboardRound()
 	round.snapshot.CPU = core.CPUInfo{Model: "Test CPU", Cores: 32, Usage: 40, PerCPU: per, Measured: true}
 
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(round)
 	view := screen.View(30, 40)
 
@@ -353,7 +356,7 @@ func TestDashboardCPUHeatmapWrapsAtNarrowWidth(t *testing.T) {
 // one right-aligned used/total column, so swap gets the same visual
 // treatment as memory instead of a muted footnote.
 func TestDashboardMemoryAlignsSwapRows(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(dashboardDataMsg{
 		snapshot: core.ServerSnapshot{
 			Memory: core.MemoryInfo{
@@ -385,7 +388,7 @@ func TestDashboardMemoryAlignsSwapRows(t *testing.T) {
 // TestDashboardMemoryOmitsSwapRowWithoutSwap pins the no-swap case: the
 // section must not render an empty swap row when the host has none.
 func TestDashboardMemoryOmitsSwapRowWithoutSwap(t *testing.T) {
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(dashboardRound())
 	view := screen.View(100, 40)
 
@@ -406,7 +409,7 @@ func TestDashboardSensorsGroupAndAlignRows(t *testing.T) {
 		{Name: "nvme", Label: "Composite", Celsius: 86},
 	}
 
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(round)
 	view := screen.View(100, 40)
 
@@ -472,7 +475,7 @@ func TestDashboardSensorsClipColumnsAtNarrowWidth(t *testing.T) {
 		{Name: "verylongchipname", Label: "Very long sensor label", Celsius: 55},
 	}
 
-	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark())
+	screen := NewDashboard(collectors.New("/nonexistent-fixtures"), theme.Dark(), 0, NavKeys{})
 	screen, _ = screen.Update(round)
 	view := screen.View(20, 40)
 

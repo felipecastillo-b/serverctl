@@ -194,6 +194,7 @@ intervals:
   services: 7
   logs: 8
   storage: 9
+  attention: 10
   network.interfaces: 11
   network.sockets: 12
   packages: 13
@@ -210,6 +211,7 @@ intervals:
 		"services":           7,
 		"logs":               8,
 		"storage":            9,
+		"attention":          10,
 		"network.interfaces": 11,
 		"network.sockets":    12,
 		"packages":           13,
