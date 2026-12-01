@@ -184,15 +184,93 @@ func (d *dashboard) collect() tea.Cmd {
 // Title implements Screen.
 func (d *dashboard) Title() string { return "Dashboard" }
 
-// UpdateKey never claims a key in the data slice: the attention
-// selection arrives with the panel render.
-func (d *dashboard) UpdateKey(tea.KeyMsg) (Screen, tea.Cmd, bool) { return d, nil, false }
+// UpdateKey shadows the global up/down/select bindings while the
+// attention panel has an actionable row (ARCHITECTURE.md §6): up/down
+// clamp the selection and enter emits the jump to the owning module.
+// With no actionable row every key falls through, so a healthy
+// dashboard keeps the sidebar's old keyboard behavior.
+func (d *dashboard) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
+	selectable := selectableAttentionItems(d.attentionItems())
+	if len(selectable) == 0 {
+		return d, nil, false
+	}
+	d.clampAttentionCursor()
+	switch {
+	case key.Matches(msg, d.nav.Up):
+		if d.attention.cursor > 0 {
+			d.attention.cursor--
+		}
+		return d, nil, true
+	case key.Matches(msg, d.nav.Down):
+		if d.attention.cursor < len(selectable)-1 {
+			d.attention.cursor++
+		}
+		return d, nil, true
+	case key.Matches(msg, d.nav.Select):
+		item := selectable[d.attention.cursor]
+		return d, func() tea.Msg {
+			return JumpMsg{ID: item.target, Attention: item.kind}
+		}, true
+	}
+	return d, nil, false
+}
 
-// UpdateMouse never claims a mouse event in the data slice.
-func (d *dashboard) UpdateMouse(tea.MouseMsg) (Screen, tea.Cmd, bool) { return d, nil, false }
+// UpdateMouse gives the attention panel the same selection the keyboard
+// has: a left press selects the clicked actionable row, the wheel moves
+// one row per notch and the panel claims presses inside its band. Events
+// outside the panel (and every event when no row is actionable) fall
+// through to the shell's sidebar handling.
+func (d *dashboard) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
+	event := tea.MouseEvent(msg)
+	if event.X < 0 || event.Y < 0 {
+		return d, nil, false
+	}
+	if event.Action != tea.MouseActionPress {
+		return d, nil, false
+	}
+	if len(d.attention.rowY) == 0 || d.attention.topY < 0 {
+		return d, nil, false
+	}
+	if event.Y < d.attention.topY || event.Y > d.attention.bottomY {
+		return d, nil, false
+	}
+	switch event.Button {
+	case tea.MouseButtonWheelUp:
+		if d.attention.cursor > 0 {
+			d.attention.cursor--
+		}
+		return d, nil, true
+	case tea.MouseButtonWheelDown:
+		if d.attention.cursor < len(d.attention.rowY)-1 {
+			d.attention.cursor++
+		}
+		return d, nil, true
+	case tea.MouseButtonLeft:
+		for i, y := range d.attention.rowY {
+			if event.Y == y {
+				d.attention.cursor = i
+				return d, nil, true
+			}
+		}
+		// A press on the panel's header or the informational load row
+		// belongs to the panel even though it selects nothing.
+		return d, nil, true
+	}
+	return d, nil, false
+}
 
-// Hints implements Screen: the panel's hints arrive with the selection.
-func (d *dashboard) Hints() []key.Binding { return nil }
+// Hints lists the attention selection bindings while the panel has an
+// actionable row, with the resolved (possibly user-overridden) keys.
+func (d *dashboard) Hints() []key.Binding {
+	if len(selectableAttentionItems(d.attentionItems())) == 0 {
+		return nil
+	}
+	return []key.Binding{
+		key.NewBinding(key.WithKeys(d.nav.Up.Keys()...), key.WithHelp(d.nav.Up.Help().Key, "attention up")),
+		key.NewBinding(key.WithKeys(d.nav.Down.Keys()...), key.WithHelp(d.nav.Down.Help().Key, "attention down")),
+		key.NewBinding(key.WithKeys(d.nav.Select.Keys()...), key.WithHelp(d.nav.Select.Help().Key, "jump to module")),
+	}
+}
 
 // View renders the overview panels within the given bounds.
 func (d *dashboard) View(width, height int) string {

@@ -204,6 +204,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// the pushed screen's Init is the only command to return.
 		m.stack = append(m.stack, screens.NewDetail(msg.Title, msg.Lines))
 		return m, m.topScreen().Init()
+	case screens.JumpMsg:
+		// The dashboard's attention rows ask the shell to activate the
+		// owning module and focus the data behind the category. The
+		// shell owns the stack and the screen registry, so the jump is
+		// resolved here, not by the emitting screen.
+		return m.jumpTo(msg)
 
 	case tea.KeyMsg:
 		return m.handleKey(msg)
@@ -543,6 +549,20 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 func (m Model) cycle(delta int) screens.ID {
 	n := len(m.screens)
 	return screens.ID(((int(m.active)+delta)%n + n) % n)
+}
+
+// jumpTo activates the module an attention row names and asks the target
+// to land on the data behind the category (ARCHITECTURE.md §3/§6). The
+// focus call is best-effort: a screen without the contract still gets
+// the module jump.
+func (m Model) jumpTo(msg screens.JumpMsg) (tea.Model, tea.Cmd) {
+	updated, cmd := m.setActive(msg.ID)
+	if msg.Attention != "" {
+		if focuser, ok := updated.screens[msg.ID].(screens.AttentionFocuser); ok {
+			focuser.FocusAttention(msg.Attention)
+		}
+	}
+	return updated, cmd
 }
 
 // setActive switches the active screen, moves the sidebar selection to
