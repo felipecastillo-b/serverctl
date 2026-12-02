@@ -36,6 +36,8 @@ Format: `type(scope): summary` — scope optional, summary imperative.
 ## Security rules (non-negotiable)
 
 These restate the security model in [ARCHITECTURE.md](ARCHITECTURE.md) (section 7).
+To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening a
+public issue.
 
 - **Never use `sh -c`** or shell interpolation; external commands run with fixed `argv` and timeouts.
 - **Collectors are read-only** — `internal/actions` is the only layer allowed to mutate system state.
