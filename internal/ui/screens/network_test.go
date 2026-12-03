@@ -2,7 +2,6 @@ package screens
 
 import (
 	"errors"
-	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -101,7 +100,17 @@ func newNetworkScreen(t *testing.T, net *fakeNetLister, socks *fakeSockLister) *
 func newNetworkScreenWith(t *testing.T, net *fakeNetLister, socks *fakeSockLister,
 	overrides map[string]string) *network {
 	t.Helper()
+	return newNetworkScreenAt(t, net, socks, overrides, time.Now)
+}
+
+// newNetworkScreenAt is newNetworkScreenWith with an explicit clock,
+// pinned before the first collection round so the tracker's window
+// anchor comes from the test instead of the wall clock.
+func newNetworkScreenAt(t *testing.T, net *fakeNetLister, socks *fakeSockLister,
+	overrides map[string]string, now func() time.Time) *network {
+	t.Helper()
 	s := newNetwork(net, socks, theme.Dark(), defaultNetInterval, defaultSocksInterval, overrides)
+	s.now = now
 	cmd := s.Init()
 	if cmd == nil {
 		t.Fatal("Init must start both chains and collect both listings")
@@ -334,14 +343,21 @@ func TestNetworkTwoChainsReArmIndependently(t *testing.T) {
 // TestNetworkRatesRefreshThroughTracker pins the rate pipeline: the
 // first round baselines the screen's NetTracker, and the next round's
 // counters — measured across the rounds' start instants — become
-// bytes per second in the listing.
+// bytes per second in the listing. The clock is pinned, so the window
+// is exactly 2 s and the rates are exact instead of approximate;
+// riding the wall clock made the rendered cells drift under -race,
+// whose instrumentation widens the gap between the two rounds.
 func TestNetworkRatesRefreshThroughTracker(t *testing.T) {
-	s := newNetworkScreen(t, &fakeNetLister{ifaces: netFixture}, &fakeSockLister{})
+	base := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	now := base
+	s := newNetworkScreenAt(t, &fakeNetLister{ifaces: netFixture}, &fakeSockLister{}, nil,
+		func() time.Time { return now })
 
 	round2 := slices.Clone(netFixture)
-	round2[1].Rx += 100000 // eth0: 50 KiB/s over the 2 s window
-	round2[1].Tx += 8192   // eth0: 4 KiB/s over the 2 s window
-	updated, _ := s.Update(netDataMsg{at: time.Now().Add(2 * time.Second), ifaces: round2})
+	round2[1].Rx += 100000 // eth0: 50 KiB/s over the exact 2 s window
+	round2[1].Tx += 8192   // eth0: 4 KiB/s over the exact 2 s window
+	now = base.Add(2 * time.Second)
+	updated, _ := s.Update(netDataMsg{at: now, ifaces: round2})
 	s = updated.(*network)
 
 	for _, ifi := range s.ifaceView {
@@ -352,11 +368,9 @@ func TestNetworkRatesRefreshThroughTracker(t *testing.T) {
 			}
 			continue
 		}
-		// The window is 2 s plus whatever microseconds the test
-		// harness spent between the two instants, so the rates sit a
-		// hair under the nominal 50000 and 4096.
-		if math.Abs(ifi.RxRate-50000) > 500 || math.Abs(ifi.TxRate-4096) > 50 {
-			t.Errorf("eth0 rates = rx %v tx %v, want about 50000 and 4096", ifi.RxRate, ifi.TxRate)
+		if ifi.RxRate != 50000 || ifi.TxRate != 4096 {
+			t.Errorf("eth0 rates = rx %v tx %v, want exactly 50000 and 4096 across the pinned 2 s window",
+				ifi.RxRate, ifi.TxRate)
 		}
 	}
 	view := s.View(100, 24)
