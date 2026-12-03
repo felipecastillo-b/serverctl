@@ -31,7 +31,8 @@ Format: `type(scope): summary` — scope optional, summary imperative.
 - **Language:** every artifact — code, comments, commits, docs, PRs — is in English.
 - **Formatting:** `gofmt`-clean (`make fmt`).
 - **Linting:** `make lint` (golangci-lint) must pass.
-- **Tests:** `make test` must pass; add coverage for new behavior.
+- **Tests:** `make test` must pass; add coverage for new behavior. CI also runs
+  `go test -race ./...`, so a data race fails the pull request.
 
 ## Security rules (non-negotiable)
 

@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.14.2](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.2) (2026-12-01).**
+**Current release: [v0.14.3](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.3) (2026-12-03).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -30,7 +30,9 @@ tag was never created, so v0.14.0 carries all three. v0.14.1 bounded the
 attention sources with collection timeouts and refreshed the README assets;
 v0.14.2 is the P3.5 polling-efficiency patch: live `ListUnits` state with
 `ListUnitFiles` metadata cached for five minutes and a loaded-units-only
-attention round. This document covers what
+attention round; v0.14.3 is the P5 repository-and-CI-trust patch:
+`SECURITY.md`, Dependabot, the race detector in CI, published coverage and a
+weekly vulnerability scan. This document covers what
 is delivered, how work flows, the live bug queue, and the proposed milestones
 ahead. Everything under "Proposed milestones" is a proposal — the maintainer
 prunes, splits, or reorders.
@@ -81,6 +83,7 @@ queue is GitHub issues.
 | P2 — Operational trust | `user@host` header, scrollable detail views, multi-line journal entry details, confirmation-gated SIGHUP, ARCHITECTURE §6 | v0.14.0 |
 | P3 — Attention panel | Dashboard strip for failed units, filesystems ≥85%, load over core capacity and recent failed SSH attempts; `enter` jumps to the owning module | v0.14.0 |
 | P3.5 — Polling efficiency | Services live `ListUnits` + five-minute `ListUnitFiles` cache, loaded-units-only attention, call-count tests | v0.14.2 |
+| P5 — Repository and CI trust | Security policy and private reporting, Dependabot updates, race detector in CI, coverage artifact, weekly vulnerability scan | v0.14.3 |
 
 Post-release work: **v0.2.0** — sensors were undetected on all real hardware
 (sysfs symlink walk bug) and now render ordered by usefulness
@@ -174,6 +177,13 @@ refreshed the README assets
 loaded units only, removing the systemd PID1 CPU spikes
 ([#110](https://github.com/felipecastillo-b/serverctl/issues/110),
 [#111](https://github.com/felipecastillo-b/serverctl/pull/111)).
+**v0.14.3** — P5 repository and CI trust: `SECURITY.md` with private
+vulnerability reporting, dependency alerts and Dependabot updates for Go
+modules and Actions ([#113](https://github.com/felipecastillo-b/serverctl/issues/113),
+[#114](https://github.com/felipecastillo-b/serverctl/pull/114)); then the race
+detector in CI, the rate-window test made deterministic with an injected clock,
+coverage published as a workflow artifact and a weekly non-blocking
+`govulncheck` ([#116](https://github.com/felipecastillo-b/serverctl/pull/116)).
 
 ### Released versions
 
@@ -197,6 +207,7 @@ loaded units only, removing the systemd PID1 CPU spikes
 | [`v0.14.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.0) | 2026-12-01 | P1 first impression + P2 operational trust + P3 attention panel (bundles the never-tagged v0.13.0 work): README hero, `user@host` header, scrollable details, confirmation-gated SIGHUP, dashboard attention strip with module jumps |
 | [`v0.14.1`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.1) | 2026-12-01 | Attention sources bounded with collection timeouts; refreshed README assets |
 | [`v0.14.2`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.2) | 2026-12-01 | P3.5 polling efficiency: live `ListUnits` + five-minute `ListUnitFiles` cache, loaded-units-only attention; systemd PID1 spikes removed |
+| [`v0.14.3`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.3) | 2026-12-03 | P5 repository and CI trust: `SECURITY.md` and private reporting, Dependabot, race detector in CI, coverage artifact, weekly `govulncheck` |
 
 ### Shipped modules
 
@@ -288,9 +299,17 @@ the named document before code.
       the Services and journal surface the product is built around, so
       broadening the OS matrix would not make the result useful. Revisit
       only by explicit maintainer decision.
-- [ ] **P5 — Repository and CI trust** (CI/docs): `go test -race`,
+- [x] **P5 — Repository and CI trust** (CI/docs): `go test -race`,
       `govulncheck`, published coverage, `SECURITY.md`, issue/PR
-      templates, and dependency updates.
+      templates, and dependency updates. Delivered in two slices (#113):
+      `SECURITY.md` plus Dependabot for Go modules and Actions, with
+      dependency alerts, security updates and private vulnerability
+      reporting enabled on the repository (PR #114); then the race
+      detector in CI, the wall-clock rate test replaced by an injected
+      clock, a weekly non-blocking `govulncheck`, and the coverage profile
+      published as a workflow artifact (PR #116). Issue and PR templates stay
+      deferred until the first external contributor; coverage gates and
+      Codecov were rejected on purpose.
 - [ ] **P6 — Optional** (after P1–P5): `--demo` fixtures plus a `vhs`
       tape for reproducible screenshots; theme presets; copy/export of a
       detail or log line; AUR publication once registrations reopen.
@@ -303,8 +322,10 @@ the named document before code.
       its viewport window offsets (upstream-blocked).
 - [ ] Golden tests for the time-dependent Dashboard/Processes screens once
       clocks are injectable.
-- [ ] Stabilize the wall-clock `TestNetworkRatesRefreshThroughTracker` with an
-      injectable clock.
+- [x] Stabilize the wall-clock `TestNetworkRatesRefreshThroughTracker` with an
+      injectable clock. The Network screen now takes a `now` function (the
+      `UnitCache` and Containers pattern), so the rate window is exact and the
+      suite is stable under `-race`.
 
 ## 5. Out of scope
 
