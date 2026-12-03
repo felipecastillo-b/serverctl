@@ -1,0 +1,40 @@
+name: Vulnerability Scan
+
+# Scheduled instead of per-PR on purpose: a stdlib advisory whose fix is
+# a Go patch release must not block an unrelated pull request, and a
+# scanner that turns red on something the contributor cannot fix is a
+# gate nobody trusts. The weekly run reports through its own status;
+# Dependabot alerts cover the dependency graph in between.
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install systemd headers
+        # govulncheck type-checks the packages, including the cgo
+        # sdjournal one.
+        run: sudo apt-get update && sudo apt-get install -y libsystemd-dev
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Scan reachable vulnerabilities
+        # The tool version is pinned; the advisory database it consults
+        # is fetched fresh on every run, which is where the value is.
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
