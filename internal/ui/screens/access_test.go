@@ -7,6 +7,9 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
@@ -372,14 +375,14 @@ func TestAccessEmptyAttemptsShowsSourceHint(t *testing.T) {
 	}
 }
 
-// TestAccessMouseFallsThrough pins the §6 parity story for a
-// read-only module: no mouse actions exist, so every mouse event
-// passes to the shell and the keyboard side is complete by the
-// empty set.
+// TestAccessMouseFallsThrough pins the fall-through side of the
+// screen's mouse handling: an event it does not claim (no button, no
+// press) passes to the shell. The click and wheel it does claim are
+// covered by TestAccessClickSelectsRow and TestAccessWheelStepsOneRow.
 func TestAccessMouseFallsThrough(t *testing.T) {
 	s := newAccessScreen(t, &fakeSessionLister{sessions: sessionsFixture}, &fakeAttemptLister{})
 	if _, _, handled := s.UpdateMouse(tea.MouseMsg{}); handled {
-		t.Error("mouse events must fall through to the shell")
+		t.Error("unclaimed mouse events must fall through to the shell")
 	}
 }
 
@@ -500,5 +503,136 @@ func TestAccessClickSelectsRow(t *testing.T) {
 	}
 	if s.table.Cursor() != cursor {
 		t.Errorf("header press moved the cursor to %d, want %d", s.table.Cursor(), cursor)
+	}
+}
+
+// TestAccessAttemptRowsKeepVerdictPlain pins the contract bubbles/table
+// v1.0.0 forces on every table screen: cell values reach the widget as
+// plain text. renderRow truncates each cell with runewidth.Truncate,
+// which counts escape runes as display width, so a pre-styled verdict
+// is cut mid-sequence and the unterminated CSI corrupts the rendered
+// row (the Users attempts table drew its rows at the wrong offset with
+// the RESULT column missing). The screen paints the verdict after the
+// widget renders instead.
+func TestAccessAttemptRowsKeepVerdictPlain(t *testing.T) {
+	old := lipgloss.DefaultRenderer().ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(old)
+
+	rows := attemptRowsFor(attemptsFixture, 100)
+	if len(rows) != len(attemptsFixture) {
+		t.Fatalf("rows = %d, want one per attempt (%d)", len(rows), len(attemptsFixture))
+	}
+	for i, row := range rows {
+		for j, cell := range row {
+			if strings.ContainsRune(cell, '\x1b') {
+				t.Errorf("row %d cell %d carries an escape sequence: %q", i, j, cell)
+			}
+		}
+	}
+}
+
+// TestAccessAttemptsColorizedWithoutCorruption pins the render-time
+// colorization under a color profile — the profile TestMain's NO_COLOR
+// masks. Every table line must keep the pane width and the verdicts
+// must survive the table widget, so the RESULT column reads "ok" and
+// "failed" exactly as the audit listing intends.
+func TestAccessAttemptsColorizedWithoutCorruption(t *testing.T) {
+	s := newAccessScreen(t,
+		&fakeSessionLister{sessions: sessionsFixture},
+		&fakeAttemptLister{attempts: attemptsFixture})
+	updated, _, _ := s.UpdateKey(keyMsg("v"))
+	s = updated.(*access)
+
+	old := lipgloss.DefaultRenderer().ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(old)
+
+	const width = 100
+	view := s.View(width, 24)
+	lines := strings.Split(view, "\n")
+	for i, line := range lines[:len(lines)-1] { // the status line is not padded
+		if got := lipgloss.Width(line); got != width {
+			t.Errorf("table line %d width = %d, want %d: %q", i, got, width, line)
+		}
+	}
+
+	plain := ansi.Strip(view)
+	for _, want := range []string{"ok", "failed"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("attempts view missing the %q verdict under a color profile:\n%s", want, plain)
+		}
+	}
+	if prefix, ok := foregroundSGR(theme.Dark().Danger); ok && !strings.Contains(view, prefix+"failed") {
+		t.Error("failed verdicts must keep the danger role")
+	}
+}
+
+// TestAccessWheelStepsOneRow pins the Users table's mouse-notch
+// contract, the same navigation the other table screens offer: one row
+// per notch in both directions and in both views, clamped at both ends.
+// The wheel over the sidebar or outside the table falls through to the
+// shell.
+func TestAccessWheelStepsOneRow(t *testing.T) {
+	s := newAccessScreen(t,
+		&fakeSessionLister{sessions: sessionsFixture},
+		&fakeAttemptLister{attempts: attemptsFixture})
+	s.View(100, 24)
+
+	for _, view := range []string{"sessions", "attempts"} {
+		cases := []struct {
+			name   string
+			button tea.MouseButton
+			want   int
+		}{
+			{"wheel down steps one row", tea.MouseButtonWheelDown, 1},
+			{"second notch steps one more", tea.MouseButtonWheelDown, 2},
+			{"wheel up steps back one", tea.MouseButtonWheelUp, 1},
+		}
+		for _, tc := range cases {
+			updated, cmd, handled := s.UpdateMouse(mousePress(tc.button, 2, 2))
+			s = updated.(*access)
+			if !handled || cmd != nil {
+				t.Fatalf("%s: handled=%v cmd=%v, want claimed without a command", tc.name, handled, cmd)
+			}
+			if s.table.Cursor() != tc.want {
+				t.Errorf("%s: cursor = %d, want %d", tc.name, s.table.Cursor(), tc.want)
+			}
+		}
+
+		rows := len(s.table.Rows())
+		s.table.SetCursor(rows - 1)
+		updated, _, _ := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, 2))
+		s = updated.(*access)
+		if s.table.Cursor() != rows-1 {
+			t.Errorf("%s: wheel down at the end moved to %d, want %d", view, s.table.Cursor(), rows-1)
+		}
+		s.table.SetCursor(0)
+		updated, _, _ = s.UpdateMouse(mousePress(tea.MouseButtonWheelUp, 2, 2))
+		s = updated.(*access)
+		if s.table.Cursor() != 0 {
+			t.Errorf("%s: wheel up at the start moved to %d, want 0", view, s.table.Cursor())
+		}
+
+		if view == "sessions" {
+			updated, _, _ := s.UpdateKey(keyMsg("v"))
+			s = updated.(*access)
+		}
+	}
+
+	cursor := s.table.Cursor()
+	// Over the sidebar the shell owns the wheel: local X is negative.
+	if _, _, handled := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, -1, 2)); handled {
+		t.Error("wheel over the sidebar must fall through to the shell")
+	}
+	// The status line below the table and the footer past the pane keep
+	// their own rows.
+	for _, y := range []int{s.table.Height() + 1, 30} {
+		if _, _, handled := s.UpdateMouse(mousePress(tea.MouseButtonWheelDown, 2, y)); handled {
+			t.Errorf("wheel over row %d outside the table must fall through", y)
+		}
+	}
+	if s.table.Cursor() != cursor {
+		t.Errorf("fall-through wheel moved the cursor to %d, want %d", s.table.Cursor(), cursor)
 	}
 }
