@@ -240,9 +240,9 @@ The dependency list is deliberately short; every entry must justify its place.
 ## 10. Testing strategy
 
 - Parsers (`/proc`, `/sys`, pacman output) are tested with golden files under `testdata/`.
-- The Services unit-file cache is tested with injected clocks and call counters: live `ListUnits` runs every round, `ListUnitFiles` only on TTL expiry, concurrent rounds share one refresh, and a failed refresh keeps the last good file state.
+- The Services unit-file cache is tested with injected clocks and call counters: live `ListUnits` runs every round, `ListUnitFiles` only on TTL expiry, concurrent rounds share one refresh, and a failed refresh keeps the last good file state. The Network screen takes the same injected clock, so its rate window is exact and the suite is stable under `-race`.
 - TUI flows are tested with `teatest`: drive messages in, assert the rendered view.
-- `internal/actions` sits behind interfaces so tests run against fakes — no test mutates a real system; CI runs build, vet, lint, and test on every pull request.
+- `internal/actions` sits behind interfaces so tests run against fakes — no test mutates a real system. CI runs build, vet, lint and `go test -race` on every pull request, publishes the coverage profile as a workflow artifact, and runs `govulncheck` weekly on a schedule rather than per pull request.
 
 ## 11. Non-goals (MVP)
 
