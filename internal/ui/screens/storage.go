@@ -15,7 +15,6 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/format"
@@ -694,41 +693,19 @@ func rightCell(value string, width int) string {
 	return value
 }
 
-// paintUsePct colorizes the USE% values of a rendered filesystems table:
-// the column start is derived from the column widths, the cell's plain
-// value is read back from the rendered line, and only the value glyphs
-// get a foreground color. The selected row's background survives because
-// the value is closed with a foreground-only reset (SGR 39), not a full
-// style reset. Color is picked from the displayed integer — the same
+// paintUsePct colorizes the USE% values of a rendered filesystems
+// table. Color is picked from the displayed integer — the same
 // rounded-up value the user reads — so a row showing 70% never renders
-// in the success tone. In a no-color profile lipgloss emits no escape
-// and the plain text passes through unchanged.
+// in the success tone. See paintLastColumn for why the cells stay
+// plain and the color arrives after the widget renders.
 func paintUsePct(rendered string, cols []table.Column, th theme.Theme) string {
-	if len(cols) == 0 {
-		return rendered
-	}
-	start := 0
-	for _, col := range cols[:len(cols)-1] {
-		start += col.Width + 1 // one-cell right gutter per Cell style
-	}
-	cellWidth := cols[len(cols)-1].Width
-	lines := strings.Split(rendered, "\n")
-	for i := 1; i < len(lines); i++ {
-		span := ansi.Cut(lines[i], start, start+cellWidth)
-		label := strings.TrimSpace(ansi.Strip(span))
+	return paintLastColumn(rendered, cols, func(label string) (lipgloss.Color, bool) {
 		pct, ok := parseUsePct(label)
 		if !ok {
-			continue
+			return "", false
 		}
-		prefix, ok := foregroundSGR(usePctColor(pct, th))
-		if !ok {
-			continue
-		}
-		painted := strings.Replace(span, label, prefix+label+"\x1b[39m", 1)
-		lines[i] = ansi.Cut(lines[i], 0, start) + painted +
-			ansi.Cut(lines[i], start+cellWidth, lipgloss.Width(lines[i]))
-	}
-	return strings.Join(lines, "\n")
+		return usePctColor(pct, th), true
+	})
 }
 
 // parseUsePct reads a rendered USE% label back into its displayed
@@ -743,20 +720,6 @@ func parseUsePct(label string) (float64, bool) {
 		return 0, false
 	}
 	return float64(value), true
-}
-
-// foregroundSGR extracts the opening SGR sequence lipgloss emits for a
-// foreground color, without its trailing reset, so a value can be
-// painted inside an already-styled line. It reports false in a no-color
-// profile, where painting is unnecessary.
-func foregroundSGR(color lipgloss.Color) (string, bool) {
-	const probe = "x"
-	rendered := lipgloss.NewStyle().Foreground(color).Render(probe)
-	i := strings.Index(rendered, probe)
-	if i <= 0 {
-		return "", false
-	}
-	return rendered[:i], true
 }
 
 // fsRowsFor renders the displayed filesystems as table rows clipped

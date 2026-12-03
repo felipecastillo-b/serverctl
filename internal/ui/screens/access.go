@@ -349,15 +349,41 @@ func (s *access) claimNav(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 	return s, cmd, true
 }
 
-// UpdateMouse lets a left press select the clicked table row: the
-// exact parity of the up/down keys. Clicks outside the table fall
-// through to the shell.
+// UpdateMouse handles the wheel and left clicks on the table: the
+// wheel moves the selection by tableWheelStep rows, clamped at both
+// ends, exactly the navigation the up/down keys offer; a left press
+// selects the clicked table row. Events over the sidebar, the header,
+// the status line below the table or the shell footer fall through to
+// the shell.
 func (s *access) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 	event := tea.MouseEvent(msg)
-	if event.Action != tea.MouseActionPress || event.Button != tea.MouseButtonLeft {
+	// The shell subtracts the sidebar width and the header row before
+	// delivery, so events over them carry negative coordinates.
+	if event.X < 0 || event.Y < 0 {
+		return s, nil, false
+	}
+	if event.Action != tea.MouseActionPress {
 		return s, nil, false
 	}
 	if s.lastWidth <= 0 {
+		return s, nil, false
+	}
+	switch event.Button {
+	case tea.MouseButtonWheelUp, tea.MouseButtonWheelDown:
+		// The table owns the header plus its viewport rows; the status
+		// line below it (and the shell footer past the pane) keep their
+		// own rows, so a wheel there falls through.
+		if event.Y > s.table.Height() {
+			return s, nil, false
+		}
+		if event.Button == tea.MouseButtonWheelUp {
+			s.scrollRows(-tableWheelStep)
+		} else {
+			s.scrollRows(tableWheelStep)
+		}
+		return s, nil, true
+	}
+	if event.Button != tea.MouseButtonLeft {
 		return s, nil, false
 	}
 	row, ok := tableRowAt(s.table, s.columnsFor(s.lastWidth), event.X, event.Y)
@@ -373,6 +399,19 @@ func (s *access) UpdateMouse(msg tea.MouseMsg) (Screen, tea.Cmd, bool) {
 		s.table.MoveUp(-delta)
 	}
 	return s, nil, true
+}
+
+// scrollRows moves the selection by delta rows (positive down), clamped
+// by the table widget. An empty listing ignores the move.
+func (s *access) scrollRows(delta int) {
+	if len(s.table.Rows()) == 0 {
+		return
+	}
+	if delta > 0 {
+		s.table.MoveDown(delta)
+	} else {
+		s.table.MoveUp(-delta)
+	}
 }
 
 // cycleView advances the rendered listing: `v` walks sessions →
@@ -476,10 +515,14 @@ func sessionRowsFor(sessions []core.UserSession, width int) []table.Row {
 }
 
 // attemptRowsFor renders attempts as table rows, clipped. The RESULT
-// cell reads "ok" or "failed" in the success and danger roles — an
-// audit listing's verdict is the one column whose color carries
-// meaning; the failed count rides the status line.
-func attemptRowsFor(attempts []core.SSHAttempt, width int, th theme.Theme) []table.Row {
+// cell reads "ok" or "failed" as PLAIN text — an audit listing's
+// verdict is the one column whose color carries meaning, but
+// bubbles/table truncates every cell with runewidth.Truncate, which
+// counts escape runes as display width, so a pre-styled value would be
+// cut mid-sequence and the unterminated CSI would corrupt the rendered
+// row. paintVerdicts colors the verdict after the widget renders
+// instead; the failed count rides the status line.
+func attemptRowsFor(attempts []core.SSHAttempt, width int) []table.Row {
 	cols := attemptsColumnsFor(width)
 	rows := make([]table.Row, 0, len(attempts))
 	for _, a := range attempts {
@@ -487,15 +530,30 @@ func attemptRowsFor(attempts []core.SSHAttempt, width int, th theme.Theme) []tab
 		if a.Success {
 			verdict = "ok"
 		}
-		result := lipgloss.NewStyle().Foreground(verdictColor(a.Success, th)).Render(verdict)
 		rows = append(rows, table.Row{
 			clip(a.Time.Format(accessTimeLayout), cols[0].Width),
 			clip(a.User, cols[1].Width),
 			clip(a.SourceIP, cols[2].Width),
-			result,
+			verdict,
 		})
 	}
 	return rows
+}
+
+// paintVerdicts colorizes the RESULT column of a rendered attempts
+// table: "ok" in the success role, "failed" in danger. The cells stay
+// plain in the widget (see attemptRowsFor); see paintLastColumn for the
+// post-render painting and its geometry guarantees.
+func paintVerdicts(rendered string, cols []table.Column, th theme.Theme) string {
+	return paintLastColumn(rendered, cols, func(label string) (lipgloss.Color, bool) {
+		switch label {
+		case "ok":
+			return verdictColor(true, th), true
+		case "failed":
+			return verdictColor(false, th), true
+		}
+		return "", false
+	})
 }
 
 // verdictColor maps an attempt's outcome to its role: success for an
@@ -510,7 +568,7 @@ func verdictColor(success bool, th theme.Theme) lipgloss.Color {
 // rowsFor renders the active view's rows.
 func (s *access) rowsFor(width int) []table.Row {
 	if s.view == accessAttempts {
-		return attemptRowsFor(s.attemptsList, width, s.theme)
+		return attemptRowsFor(s.attemptsList, width)
 	}
 	return sessionRowsFor(s.sessionsList, width)
 }
@@ -551,7 +609,14 @@ func (s *access) View(width, height int) string {
 	muted := lipgloss.NewStyle().Foreground(s.theme.Muted)
 	danger := lipgloss.NewStyle().Foreground(s.theme.Danger)
 
-	lines := []string{s.table.View(), s.statusLine(muted, danger)}
+	tableView := s.table.View()
+	if s.view == accessAttempts {
+		// The RESULT cells reach the widget plain; the verdict color is
+		// painted over the rendered table (attemptRowsFor).
+		tableView = paintVerdicts(tableView, s.columnsFor(s.lastWidth), s.theme)
+	}
+
+	lines := []string{tableView, s.statusLine(muted, danger)}
 
 	// The table renders its own rows; the status line is plain, so the
 	// composed height matches body+1 by construction.
