@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.14.3](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.3) (2026-12-03).**
+**Current release: [v0.15.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.15.0) (2026-12-03).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -32,7 +32,10 @@ v0.14.2 is the P3.5 polling-efficiency patch: live `ListUnits` state with
 `ListUnitFiles` metadata cached for five minutes and a loaded-units-only
 attention round; v0.14.3 is the P5 repository-and-CI-trust patch:
 `SECURITY.md`, Dependabot, the race detector in CI, published coverage and a
-weekly vulnerability scan. This document covers what
+weekly vulnerability scan; v0.15.0 is the Users-table patch: the attempts
+listing keeps its `RESULT` verdicts under a color terminal, and the table gains
+the one-row mouse-wheel navigation the other panels already offer, with the Go
+dependency bump merged after v0.14.3 riding along. This document covers what
 is delivered, how work flows, the live bug queue, and the proposed milestones
 ahead. Everything under "Proposed milestones" is a proposal — the maintainer
 prunes, splits, or reorders.
@@ -184,6 +187,15 @@ modules and Actions ([#113](https://github.com/felipecastillo-b/serverctl/issues
 detector in CI, the rate-window test made deterministic with an injected clock,
 coverage published as a workflow artifact and a weekly non-blocking
 `govulncheck` ([#116](https://github.com/felipecastillo-b/serverctl/pull/116)).
+**v0.15.0** — the Users-table patch: the attempts listing keeps its `RESULT`
+verdicts under a color terminal — table cells stay plain and the verdict is
+painted after the widget renders, because `bubbles/table` truncates cell
+values by rune width and cut the pre-styled SGR mid-sequence — and the table
+gains one-row mouse-wheel navigation in both the sessions and attempts views
+([#118](https://github.com/felipecastillo-b/serverctl/issues/118),
+[#119](https://github.com/felipecastillo-b/serverctl/pull/119)). The Go
+minor/patch dependency bump merged after v0.14.3 rides along
+([#115](https://github.com/felipecastillo-b/serverctl/pull/115)).
 
 ### Released versions
 
@@ -208,6 +220,7 @@ coverage published as a workflow artifact and a weekly non-blocking
 | [`v0.14.1`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.1) | 2026-12-01 | Attention sources bounded with collection timeouts; refreshed README assets |
 | [`v0.14.2`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.2) | 2026-12-01 | P3.5 polling efficiency: live `ListUnits` + five-minute `ListUnitFiles` cache, loaded-units-only attention; systemd PID1 spikes removed |
 | [`v0.14.3`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.3) | 2026-12-03 | P5 repository and CI trust: `SECURITY.md` and private reporting, Dependabot, race detector in CI, coverage artifact, weekly `govulncheck` |
+| [`v0.15.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.15.0) | 2026-12-03 | Users table: attempts verdicts render correctly on color terminals, one-row wheel scrolling; Go dependency bump |
 
 ### Shipped modules
 
