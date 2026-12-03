@@ -252,6 +252,12 @@ type network struct {
 
 	lastNet time.Time // start of the previous interfaces round, tracker's window anchor
 
+	// now is the screen's clock: it stamps each round's start instant
+	// (the tracker's window anchor) and the last-good bookkeeping.
+	// Tests pin it so the rate window is exact instead of riding the
+	// wall clock, which race-mode timing would widen.
+	now func() time.Time
+
 	netLoaded, listenersLoaded, connsLoaded bool
 	netErr, listenErr, connErr              error
 
@@ -317,6 +323,7 @@ func newNetwork(net core.NetLister, socks core.SocketLister, th theme.Theme, ifa
 		lastWidth:     -1,
 		ifaceInterval: ifaceInterval,
 		sockInterval:  sockInterval,
+		now:           time.Now,
 	}
 }
 
@@ -440,7 +447,7 @@ func (s *network) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.interfaces = s.tracker.Refresh(msg.ifaces, elapsed)
 			s.lastNet = msg.at
 			s.netLoaded = true
-			s.netLastGood = time.Now()
+			s.netLastGood = s.now()
 		}
 		// Only the active view's rows need re-deriving: the other
 		// half's cadence must not re-filter, re-sort and re-row the
@@ -456,12 +463,12 @@ func (s *network) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if msg.listenErr == nil {
 			s.listeners = msg.listeners
 			s.listenersLoaded = true
-			s.listenersLastGood = time.Now()
+			s.listenersLastGood = s.now()
 		}
 		if msg.connErr == nil {
 			s.conns = msg.connections
 			s.connsLoaded = true
-			s.connsLastGood = time.Now()
+			s.connsLastGood = s.now()
 		}
 		if s.view != netInterfaces {
 			s.reapply()
@@ -476,7 +483,7 @@ func (s *network) Update(msg tea.Msg) (Screen, tea.Cmd) {
 // must not widen the rate window.
 func (s *network) collectNet() tea.Cmd {
 	return func() tea.Msg {
-		at := time.Now()
+		at := s.now()
 		ifaces, err := s.net.Interfaces()
 		return netDataMsg{at: at, ifaces: ifaces, err: err}
 	}

@@ -288,9 +288,17 @@ the named document before code.
       the Services and journal surface the product is built around, so
       broadening the OS matrix would not make the result useful. Revisit
       only by explicit maintainer decision.
-- [ ] **P5 — Repository and CI trust** (CI/docs): `go test -race`,
+- [x] **P5 — Repository and CI trust** (CI/docs): `go test -race`,
       `govulncheck`, published coverage, `SECURITY.md`, issue/PR
-      templates, and dependency updates.
+      templates, and dependency updates. Delivered in two slices (#113):
+      `SECURITY.md` plus Dependabot for Go modules and Actions, with
+      dependency alerts, security updates and private vulnerability
+      reporting enabled on the repository (PR #114); then the race
+      detector in CI, the wall-clock rate test replaced by an injected
+      clock, a weekly non-blocking `govulncheck`, and the coverage profile
+      published as a workflow artifact. Issue and PR templates stay
+      deferred until the first external contributor; coverage gates and
+      Codecov were rejected on purpose.
 - [ ] **P6 — Optional** (after P1–P5): `--demo` fixtures plus a `vhs`
       tape for reproducible screenshots; theme presets; copy/export of a
       detail or log line; AUR publication once registrations reopen.
@@ -303,8 +311,10 @@ the named document before code.
       its viewport window offsets (upstream-blocked).
 - [ ] Golden tests for the time-dependent Dashboard/Processes screens once
       clocks are injectable.
-- [ ] Stabilize the wall-clock `TestNetworkRatesRefreshThroughTracker` with an
-      injectable clock.
+- [x] Stabilize the wall-clock `TestNetworkRatesRefreshThroughTracker` with an
+      injectable clock. The Network screen now takes a `now` function (the
+      `UnitCache` and Containers pattern), so the rate window is exact and the
+      suite is stable under `-race`.
 
 ## 5. Out of scope
 
