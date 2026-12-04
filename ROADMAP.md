@@ -36,9 +36,9 @@ weekly vulnerability scan; v0.15.0 is the Users-table patch: the attempts
 listing keeps its `RESULT` verdicts under a color terminal, and the table gains
 the one-row mouse-wheel navigation the other panels already offer, with the Go
 dependency bump merged after v0.14.3 riding along. This document covers what
-is delivered, how work flows, the live bug queue, and the proposed milestones
-ahead. Everything under "Proposed milestones" is a proposal — the maintainer
-prunes, splits, or reorders.
+is delivered, how work flows, the live bug queue, and the milestones ahead.
+P6 is the active queue; its slice order was fixed on 2026-12-04. Individual
+slices can still be pruned or refined.
 
 ## 1. How we work
 
@@ -266,13 +266,13 @@ field report separated the TUI cost from the daemon cost: `ListUnitFiles` on
 every Services refresh and attention round burns ~1.4–1.8 s of systemd PID1
 CPU per call on the same host, so P3.5 delivered polling efficiency first.
 P4 (real portability) was evaluated afterwards and cancelled: the maintainer
-accepts the current systemd and glibc scope. The other gaps are first
-impression, distribution and a few daily-use
-affordances. The queue below is ordered by return on effort, not by version;
-each item becomes a GitHub Issue — and a milestone when it spans several
-PRs — before implementation. Everything here is a proposal: the maintainer
-prunes, splits or reorders it, and an item marked **architecture** updates
-the named document before code.
+accepts the current systemd and glibc scope. The remaining gaps are
+distribution and a few daily-use affordances. P6 is now the active queue;
+on 2026-12-04 the maintainer fixed its slice order: theme presets first,
+reproducible demo fixtures second, copy/export third. Each slice becomes a
+GitHub Issue before implementation, and an item marked **architecture**
+updates the named document before code. AUR publication remains blocked
+(§3) and is not part of the queue.
 
 - [x] **P1 — First impression** (docs): README hero with current
       screenshots and a short GIF, a "Why serverctl" comparison, an
@@ -323,9 +323,35 @@ the named document before code.
       published as a workflow artifact (PR #116). Issue and PR templates stay
       deferred until the first external contributor; coverage gates and
       Codecov were rejected on purpose.
-- [ ] **P6 — Optional** (after P1–P5): `--demo` fixtures plus a `vhs`
-      tape for reproducible screenshots; theme presets; copy/export of a
-      detail or log line; AUR publication once registrations reopen.
+- [ ] **P6 — Optional polish** (active queue; slice order fixed
+      2026-12-04). Each slice becomes a GitHub Issue before implementation.
+      AUR publication stays blocked until registrations reopen (§3) and is
+      not part of this queue.
+  - [ ] **P6.1 — Theme presets** (UI/config): add built-in palettes beyond
+        `dark` and `light`, extend the config enum and the
+        README/ARCHITECTURE theme docs, and generalize the palette contrast
+        tests to every preset. Keep presets integrated, not arbitrary YAML
+        colors, so WCAG contrast stays testable. One PR-sized slice.
+  - [ ] **P6.2 — `--demo` fixtures plus `vhs`** (docs/UI): make the
+        screenshots reproducible. The `vhs` tape shipped in P1
+        (`docs/demo.tape`) but records live host data; the gap is
+        deterministic data. Split into:
+    - [ ] **P6.2a — Deterministic demo data**: curated fixtures and fake
+          ports for services, journal, storage, sessions, attempts and
+          containers; decouple Dashboard/Processes from concrete
+          `collectors.System` so demo data can be injected; add `--demo`
+          and an end-to-end golden test. Do not embed
+          `internal/collectors/testdata` as-is: it is test-only and
+          contains a symlink.
+    - [ ] **P6.2b — Tape and assets**: record `docs/demo.tape` against
+          `--demo`, regenerate the hero GIF and PNGs, and update
+          `docs/README.md`.
+  - [ ] **P6.3 — Copy/export** (UI): copy the rendered detail or the
+        selected log entry. Use OSC52 through the existing `termenv.Copy`
+        (no new dependency), inject the copier for tests, add transient
+        "copied" feedback, and document the terminal/tmux support caveat.
+        A file export is a follow-up only if OSC52 proves insufficient in
+        practice. One PR-sized slice.
 
 ### Engineering quality (threaded through milestones)
 
