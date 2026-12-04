@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.15.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.15.0) (2026-12-03).**
+**Current release: [v0.16.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.16.0) (2026-12-04).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -35,8 +35,11 @@ attention round; v0.14.3 is the P5 repository-and-CI-trust patch:
 weekly vulnerability scan; v0.15.0 is the Users-table patch: the attempts
 listing keeps its `RESULT` verdicts under a color terminal, and the table gains
 the one-row mouse-wheel navigation the other panels already offer, with the Go
-dependency bump merged after v0.14.3 riding along. This document covers what
-is delivered, how work flows, the live bug queue, and the milestones ahead.
+dependency bump merged after v0.14.3 riding along; v0.16.0 is the theme
+release: dark, light, dracula, nord and gruvbox palettes, selectable from the
+config file or switched at runtime from the command palette. This document
+covers what is delivered, how work flows, the live bug queue, and the
+milestones ahead.
 P6 is the active queue; its slice order was fixed on 2026-12-04. Individual
 slices can still be pruned or refined.
 
@@ -87,6 +90,7 @@ queue is GitHub issues.
 | P3 — Attention panel | Dashboard strip for failed units, filesystems ≥85%, load over core capacity and recent failed SSH attempts; `enter` jumps to the owning module | v0.14.0 |
 | P3.5 — Polling efficiency | Services live `ListUnits` + five-minute `ListUnitFiles` cache, loaded-units-only attention, call-count tests | v0.14.2 |
 | P5 — Repository and CI trust | Security policy and private reporting, Dependabot updates, race detector in CI, coverage artifact, weekly vulnerability scan | v0.14.3 |
+| P6.1 — Theme presets | Built-in dracula/nord/gruvbox palettes, config enum, runtime command-palette switching, contrast tests | v0.16.0 |
 
 Post-release work: **v0.2.0** — sensors were undetected on all real hardware
 (sysfs symlink walk bug) and now render ordered by usefulness
@@ -221,14 +225,16 @@ minor/patch dependency bump merged after v0.14.3 rides along
 | [`v0.14.2`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.2) | 2026-12-01 | P3.5 polling efficiency: live `ListUnits` + five-minute `ListUnitFiles` cache, loaded-units-only attention; systemd PID1 spikes removed |
 | [`v0.14.3`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.3) | 2026-12-03 | P5 repository and CI trust: `SECURITY.md` and private reporting, Dependabot, race detector in CI, coverage artifact, weekly `govulncheck` |
 | [`v0.15.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.15.0) | 2026-12-03 | Users table: attempts verdicts render correctly on color terminals, one-row wheel scrolling; Go dependency bump |
+| [`v0.16.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.16.0) | 2026-12-04 | Theme presets: dracula, nord and gruvbox palettes, runtime command-palette switching |
 
 ### Shipped modules
 
 Dashboard (system, hardware, sensors), Processes, Services, Logs, Storage,
-Network, Packages, Users, Containers — under a command palette (module jumps
-plus root-confirmed process and unit actions), a screen stack with detail
-views, keyboard and mouse navigation, configurable per-screen action keys,
-dark/light themes, and per-module refresh intervals via config. Package
+Network, Packages, Users, Containers — under a command palette (module jumps,
+theme presets and root-confirmed process and unit actions), a screen stack
+with detail views, keyboard and mouse navigation, configurable per-screen
+action keys, five built-in themes (dark, light, dracula, nord and gruvbox)
+switchable at runtime, and per-module refresh intervals via config. Package
 counting adapts to pacman, dpkg and rpm hosts; sessions prefer logind with a
 utmp fallback; SSH attempts read the journal with auth-log and wtmp fallbacks;
 containers read the local Docker-compatible daemon, rootless sockets first.
@@ -327,13 +333,15 @@ updates the named document before code. AUR publication remains blocked
       2026-12-04). Each slice becomes a GitHub Issue before implementation.
       AUR publication stays blocked until registrations reopen (§3) and is
       not part of this queue.
-  - [ ] **P6.1 — Theme presets** (UI/config): add built-in palettes beyond
+  - [x] **P6.1 — Theme presets** (UI/config): add built-in palettes beyond
         `dark` and `light`, extend the config enum and the
         README/ARCHITECTURE theme docs, and generalize the palette contrast
         tests to every preset. Expose the presets from the command palette
         at runtime (session-local, never writing the config file). Keep
         presets integrated, not arbitrary YAML colors, so WCAG contrast
-        stays testable. One PR-sized slice.
+        stays testable. Shipped in v0.16.0
+        ([#121](https://github.com/felipecastillo-b/serverctl/issues/121),
+        [#122](https://github.com/felipecastillo-b/serverctl/pull/122)).
   - [ ] **P6.2 — `--demo` fixtures plus `vhs`** (docs/UI): make the
         screenshots reproducible. The `vhs` tape shipped in P1
         (`docs/demo.tape`) but records live host data; the gap is
