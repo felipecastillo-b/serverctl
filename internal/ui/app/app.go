@@ -82,6 +82,7 @@ type paletteActionKind int
 const (
 	paletteProcessSignal paletteActionKind = iota
 	paletteUnitLifecycle
+	paletteTheme
 )
 
 // paletteAction is one context action offered by the palette. The index in
@@ -93,9 +94,11 @@ type paletteAction struct {
 	name string
 	sig  actions.ProcessSignal
 	// unit lifecycle
-	action  screens.UnitAction
-	unit    string
-	confirm bool
+	action screens.UnitAction
+	unit   string
+	// theme preset
+	themeName string
+	confirm   bool
 }
 
 // New builds the root model against the live kernel interfaces.
@@ -339,6 +342,9 @@ func (m Model) handlePaletteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		pending := m.paletteActions[actionIndex]
+		if pending.kind == paletteTheme {
+			return m.setTheme(pending.themeName), nil
+		}
 		if !pending.confirm {
 			return m, m.dispatchPaletteAction(pending)
 		}
@@ -353,9 +359,10 @@ func (m Model) handlePaletteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // always come first so their indices match screens; when the top screen
 // reports a selected process, the TERM, KILL and HUP context actions follow,
 // and when it reports a selected unit, the Start/Stop/Restart lifecycle
-// actions follow; their paletteAction entries line up with those indices.
+// actions follow. The built-in theme presets close the list; their
+// paletteAction entries line up with those indices.
 func (m *Model) openPalette() {
-	items := make([]string, 0, len(m.screens)+6)
+	items := make([]string, 0, len(m.screens)+len(config.ThemeNames())+6)
 	for _, s := range m.screens {
 		items = append(items, s.Title())
 	}
@@ -388,8 +395,36 @@ func (m *Model) openPalette() {
 			}
 		}
 	}
+	for _, name := range config.ThemeNames() {
+		title := "Theme: " + name
+		if name == m.theme.Name {
+			title += " (current)"
+		}
+		items = append(items, title)
+		m.paletteActions = append(m.paletteActions, paletteAction{
+			kind: paletteTheme, themeName: name,
+		})
+	}
 	m.palette.SetItems(items)
 	m.palette.Show()
+}
+
+// setTheme applies a built-in preset to the shell and every live screen
+// in place, preserving their data and selection. Pushed detail screens
+// render plain text, so the stack needs no restyle. The switch is
+// session-local: the config file is not written.
+func (m Model) setTheme(name string) Model {
+	th := theme.FromName(name)
+	m.theme = th
+	m.cfg.Theme = th.Name
+	for _, s := range m.screens {
+		if setter, ok := s.(screens.ThemeSetter); ok {
+			setter.SetTheme(th)
+		}
+	}
+	m.palette.SetTheme(th)
+	m.confirm.SetTheme(th)
+	return m
 }
 
 // unitActionTitle is the palette item wording for a unit lifecycle verb.

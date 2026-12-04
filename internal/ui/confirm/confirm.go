@@ -52,6 +52,9 @@ func New(question string, th theme.Theme) Model {
 	return m
 }
 
+// SetTheme restyles the modal after a runtime theme change.
+func (m *Model) SetTheme(th theme.Theme) { m.theme = th }
+
 // Reset re-arms the modal with a new question, clearing any previous
 // decision so one Model can gate successive actions.
 func (m *Model) Reset(question string) {

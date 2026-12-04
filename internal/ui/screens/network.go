@@ -295,12 +295,7 @@ func newNetwork(net core.NetLister, socks core.SocketLister, th theme.Theme, ifa
 		table.WithColumns(ifaceColumnsFor(80)),
 		table.WithFocused(true),
 		table.WithKeyMap(navKeyMap()),
-		table.WithStyles(table.Styles{
-			Header: lipgloss.NewStyle().Bold(true).Foreground(th.Secondary).PaddingRight(1),
-			Cell:   lipgloss.NewStyle().PaddingRight(1),
-			Selected: lipgloss.NewStyle().
-				Foreground(th.Background).Background(th.Primary),
-		}),
+		table.WithStyles(tableStyles(th)),
 	)
 
 	keys := defaultNetworkKeys()
@@ -393,6 +388,12 @@ func (s *network) columnsFor(width int) []table.Column {
 	default:
 		return ifaceColumnsFor(width)
 	}
+}
+
+// SetTheme restyles the screen in place after a runtime theme change.
+func (s *network) SetTheme(th theme.Theme) {
+	s.theme = th
+	s.table.SetStyles(tableStyles(th))
 }
 
 // Init starts BOTH chains: the first interfaces and sockets rounds

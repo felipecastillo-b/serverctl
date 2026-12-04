@@ -74,6 +74,9 @@ func newPackages(counter core.PackageCounter, th theme.Theme, interval time.Dura
 	return &packages{counter: counter, theme: th, interval: interval}
 }
 
+// SetTheme restyles the screen in place after a runtime theme change.
+func (s *packages) SetTheme(th theme.Theme) { s.theme = th }
+
 // Init collects the first round immediately and starts the screen's
 // own cadence at the configured interval, the storage chain shape:
 // the tick dies naturally while the screen is inactive — the router

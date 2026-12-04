@@ -330,8 +330,10 @@ updates the named document before code. AUR publication remains blocked
   - [ ] **P6.1 — Theme presets** (UI/config): add built-in palettes beyond
         `dark` and `light`, extend the config enum and the
         README/ARCHITECTURE theme docs, and generalize the palette contrast
-        tests to every preset. Keep presets integrated, not arbitrary YAML
-        colors, so WCAG contrast stays testable. One PR-sized slice.
+        tests to every preset. Expose the presets from the command palette
+        at runtime (session-local, never writing the config file). Keep
+        presets integrated, not arbitrary YAML colors, so WCAG contrast
+        stays testable. One PR-sized slice.
   - [ ] **P6.2 — `--demo` fixtures plus `vhs`** (docs/UI): make the
         screenshots reproducible. The `vhs` tape shipped in P1
         (`docs/demo.tape`) but records live host data; the gap is

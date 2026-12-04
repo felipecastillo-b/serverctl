@@ -66,7 +66,7 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 ## Features
 
 - Host identity: `user@host` in the header, right-aligned and dropped cleanly on narrow terminals
-- Built-in themes: dark, light, dracula, nord and gruvbox, selected with the `theme` config key
+- Built-in themes: dark, light, dracula, nord and gruvbox, selected with the `theme` config key or switched at runtime from the command palette
 - Dashboard attention panel: failed units, filesystems at or above 85%, load over core capacity and recent failed SSH attempts, with `enter` jumping to the owning module
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
 - Process list with sort/filter, mouse-wheel navigation, confirmed signal actions, and drill-down details
@@ -130,8 +130,10 @@ screen_keys:             # screen -> action -> key
 ```
 
 `theme` selects one of the built-in presets; palette colors are fixed, so
-contrast stays testable. `keys` and `screen_keys` change only the actions you
-list; omitted actions keep their built-in defaults. The configurable screen
+contrast stays testable. The command palette (`ctrl+p`) also lists the presets
+and applies one for the current session without writing the config file.
+`keys` and `screen_keys` change only the actions you list; omitted actions keep
+their built-in defaults. The configurable screen
 actions are listed in [ARCHITECTURE.md](ARCHITECTURE.md) §6; table and
 viewport navigation keys are built-in. Mutating actions also write the local
 audit trail at `$XDG_STATE_HOME/serverctl/audit.log` (default

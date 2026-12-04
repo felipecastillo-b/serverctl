@@ -226,12 +226,7 @@ func newServices(lister core.UnitLister, th theme.Theme, manager core.UnitManage
 		table.WithColumns(unitColumnsFor(80)),
 		table.WithFocused(true),
 		table.WithKeyMap(navKeyMap()),
-		table.WithStyles(table.Styles{
-			Header: lipgloss.NewStyle().Bold(true).Foreground(th.Secondary).PaddingRight(1),
-			Cell:   lipgloss.NewStyle().PaddingRight(1),
-			Selected: lipgloss.NewStyle().
-				Foreground(th.Background).Background(th.Primary),
-		}),
+		table.WithStyles(tableStyles(th)),
 	)
 
 	keys := defaultServicesKeys()
@@ -268,6 +263,12 @@ func unitColumnsFor(width int) []table.Column {
 		{Title: "ENABLED", Width: 10},
 		{Title: "DESCRIPTION", Width: desc},
 	}
+}
+
+// SetTheme restyles the screen in place after a runtime theme change.
+func (s *services) SetTheme(th theme.Theme) {
+	s.theme = th
+	s.table.SetStyles(tableStyles(th))
 }
 
 // Init collects the first round immediately and starts the screen's

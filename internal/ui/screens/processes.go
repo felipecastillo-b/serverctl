@@ -177,12 +177,7 @@ func newProcesses(sys collectors.System, th theme.Theme, sender SignalSender,
 		table.WithColumns(columnsFor(80)),
 		table.WithFocused(true),
 		table.WithKeyMap(navKeyMap()),
-		table.WithStyles(table.Styles{
-			Header: lipgloss.NewStyle().Bold(true).Foreground(th.Secondary).PaddingRight(1),
-			Cell:   lipgloss.NewStyle().PaddingRight(1),
-			Selected: lipgloss.NewStyle().
-				Foreground(th.Background).Background(th.Primary),
-		}),
+		table.WithStyles(tableStyles(th)),
 	)
 
 	keys := defaultProcessKeys()
@@ -252,6 +247,12 @@ func columnsFor(width int) []table.Column {
 		{Title: rightAlign("PID", pidColumnWidth), Width: pidColumnWidth},
 		{Title: "NAME", Width: name},
 	}
+}
+
+// SetTheme restyles the screen in place after a runtime theme change.
+func (p *processes) SetTheme(th theme.Theme) {
+	p.theme = th
+	p.table.SetStyles(tableStyles(th))
 }
 
 // Init collects the first round immediately.

@@ -70,6 +70,9 @@ func NewDashboard(sys collectors.System, th theme.Theme, attentionInterval time.
 	}
 }
 
+// SetTheme restyles the screen in place after a runtime theme change.
+func (d *dashboard) SetTheme(th theme.Theme) { d.theme = th }
+
 // Init collects the first fast round and the first attention round
 // immediately, and arms the attention chain.
 func (d *dashboard) Init() tea.Cmd {
