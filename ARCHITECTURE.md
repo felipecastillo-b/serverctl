@@ -41,7 +41,7 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 | Layer | Responsibility | Package |
 |-------|----------------|---------|
 | Entrypoint | CLI flags, config load, process wiring | `cmd/serverctl` |
-| Config | YAML config: theme (dark/light), keybindings, refresh interval | `internal/config` |
+| Config | YAML config: theme preset (dark/light/dracula/nord/gruvbox), keybindings, refresh interval | `internal/config` |
 | Core | Domain models, module registry, collector/action interfaces (ports) | `internal/core` |
 | Collectors | Read-only adapters: procfs (`/proc`), sysfs/hwmon (`/sys`), systemd via D-Bus (`go-systemd`), journal (`sdjournal`), pacman local database (package count), login records (`/var/log/wtmp`, `lastlog`), Docker-compatible Engine API over the local unix socket (containers) | `internal/collectors` |
 | Actions | **Only layer allowed to mutate**: whitelisted service start/stop/restart via D-Bus and process signals, each gated by confirmation | `internal/actions` |
@@ -233,7 +233,7 @@ The dependency list is deliberately short; every entry must justify its place.
 |------------|-----------|
 | `charmbracelet/bubbletea` | Elm-style TUI runtime: messages, commands, mouse events. |
 | `charmbracelet/bubbles` | Reusable components: table, text input, viewport. |
-| `charmbracelet/lipgloss` | Styling and dark/light themes. |
+| `charmbracelet/lipgloss` | Styling and the built-in theme presets. |
 | `coreos/go-systemd` (with `godbus/dbus`) | systemd units and journal via D-Bus without shelling out. |
 | `gopkg.in/yaml.v3` | User configuration parsing. |
 

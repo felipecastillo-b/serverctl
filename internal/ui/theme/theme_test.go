@@ -8,8 +8,22 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/felipecastillo-b/serverctl/internal/config"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
+
+// allPresets returns every built-in palette in the order the config
+// documents them. Tests iterate this list so a new preset joins the
+// contrast, zero-color and distinctness coverage automatically.
+func allPresets() []theme.Theme {
+	return []theme.Theme{
+		theme.Dark(),
+		theme.Light(),
+		theme.Dracula(),
+		theme.Nord(),
+		theme.Gruvbox(),
+	}
+}
 
 func TestFromName(t *testing.T) {
 	tests := []struct {
@@ -19,6 +33,9 @@ func TestFromName(t *testing.T) {
 	}{
 		{"dark maps to dark", "dark", "dark"},
 		{"light maps to light", "light", "light"},
+		{"dracula maps to dracula", "dracula", "dracula"},
+		{"nord maps to nord", "nord", "nord"},
+		{"gruvbox maps to gruvbox", "gruvbox", "gruvbox"},
 		{"unknown falls back to dark", "neon", "dark"},
 		{"empty falls back to dark", "", "dark"},
 	}
@@ -32,10 +49,36 @@ func TestFromName(t *testing.T) {
 	}
 }
 
+// TestPresetsMatchConfigThemeNames keeps the config enum and the theme
+// package from drifting: every advertised name resolves to its own
+// palette, and every built-in preset is advertised by the config.
+func TestPresetsMatchConfigThemeNames(t *testing.T) {
+	advertised := map[string]bool{}
+	for _, name := range config.ThemeNames() {
+		advertised[name] = true
+		if got := theme.FromName(name).Name; got != name {
+			t.Errorf("FromName(%q).Name = %q, want %q", name, got, name)
+		}
+	}
+	for _, th := range allPresets() {
+		if !advertised[th.Name] {
+			t.Errorf("preset %q is missing from config.ThemeNames()", th.Name)
+		}
+	}
+}
+
 func TestPalettesAreDistinct(t *testing.T) {
-	dark, light := theme.Dark(), theme.Light()
-	if dark.Background == light.Background || dark.Foreground == light.Foreground {
-		t.Error("dark and light palettes must differ in background and foreground")
+	backgrounds := map[string]string{}
+	foregrounds := map[string]string{}
+	for _, th := range allPresets() {
+		if prev, ok := backgrounds[string(th.Background)]; ok {
+			t.Errorf("%s and %s share background %s", prev, th.Name, th.Background)
+		}
+		backgrounds[string(th.Background)] = th.Name
+		if prev, ok := foregrounds[string(th.Foreground)]; ok {
+			t.Errorf("%s and %s share foreground %s", prev, th.Name, th.Foreground)
+		}
+		foregrounds[string(th.Foreground)] = th.Name
 	}
 }
 
@@ -48,13 +91,13 @@ func TestMutedDiffersBetweenPalettes(t *testing.T) {
 	}
 }
 
-// TestMutedContrastOnBothBackgrounds pins why the muted role can
+// TestMutedContrastOnEveryBackground pins why the muted role can
 // carry secondary text and the dashboard bar's empty cells: WCAG
 // contrast of at least 3:1 on each palette's own background (the AA
 // threshold for large-size text), a property the border role lacks on
 // the light palette.
-func TestMutedContrastOnBothBackgrounds(t *testing.T) {
-	for _, th := range []theme.Theme{theme.Dark(), theme.Light()} {
+func TestMutedContrastOnEveryBackground(t *testing.T) {
+	for _, th := range allPresets() {
 		ratio := contrastRatio(th.Muted, th.Background)
 		if ratio < 3 {
 			t.Errorf("%s muted contrast = %.2f:1, want >= 3:1", th.Name, ratio)
@@ -107,7 +150,7 @@ func linearize(c float64) float64 {
 func TestNoZeroColors(t *testing.T) {
 	zero := lipgloss.Color("")
 
-	for _, th := range []theme.Theme{theme.Dark(), theme.Light()} {
+	for _, th := range allPresets() {
 		colors := map[string]lipgloss.Color{
 			"Background": th.Background,
 			"Foreground": th.Foreground,
