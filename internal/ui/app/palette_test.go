@@ -100,15 +100,49 @@ func TestPaletteFilterEnterJumpsToModule(t *testing.T) {
 	}
 }
 
-func TestPaletteCursorWrapsToContainers(t *testing.T) {
+func TestPaletteCursorWrapsToLastCommand(t *testing.T) {
 	m := newPaletteModel(t)
 
-	// The open palette lists all nine modules; up from the first
-	// result wraps to the last (Containers), and enter jumps there.
+	// Theme commands follow the module list; up from the first result
+	// wraps to the last preset (gruvbox), and enter applies it without
+	// leaving the current module.
 	m, _ = send(t, m, tea.KeyMsg{Type: tea.KeyUp})
 	m, _ = send(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	if m.active != screens.Containers {
-		t.Fatalf("up from the first result must wrap to Containers, active = %v", m.active)
+	if m.theme.Name != "gruvbox" {
+		t.Fatalf("up from the first result must wrap to the last theme, theme = %q", m.theme.Name)
+	}
+	if m.active != screens.Dashboard {
+		t.Fatalf("selecting a theme must not change modules, active = %v", m.active)
+	}
+}
+
+func TestPaletteSelectsTheme(t *testing.T) {
+	m := newPaletteModel(t)
+
+	// The palette lists every built-in preset.
+	if view := m.View(); !strings.Contains(view, "Theme: dracula") {
+		t.Fatalf("the palette must list the theme presets:\n%s", view)
+	}
+
+	// Filter by the preset name and select it: the shell restyles in
+	// place, records the session theme, closes the palette and stays on
+	// the current module.
+	for _, r := range "dracula" {
+		m, _ = send(t, m, runesKey(string(r)))
+	}
+	m, _ = send(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+
+	if m.palette.Open() {
+		t.Fatal("selecting a theme must close the palette")
+	}
+	if m.theme.Name != "dracula" {
+		t.Fatalf("theme = %q, want dracula", m.theme.Name)
+	}
+	if m.cfg.Theme != "dracula" {
+		t.Fatalf("session config theme = %q, want dracula", m.cfg.Theme)
+	}
+	if m.active != screens.Dashboard {
+		t.Fatalf("selecting a theme must not change modules, active = %v", m.active)
 	}
 }
 

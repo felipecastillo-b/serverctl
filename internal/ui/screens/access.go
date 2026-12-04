@@ -183,12 +183,7 @@ func newAccess(sessions core.SessionLister, attempts core.SSHAttemptLister, th t
 		table.WithColumns(sessionsColumnsFor(80)),
 		table.WithFocused(true),
 		table.WithKeyMap(navKeyMap()),
-		table.WithStyles(table.Styles{
-			Header: lipgloss.NewStyle().Bold(true).Foreground(th.Secondary).PaddingRight(1),
-			Cell:   lipgloss.NewStyle().PaddingRight(1),
-			Selected: lipgloss.NewStyle().
-				Foreground(th.Background).Background(th.Primary),
-		}),
+		table.WithStyles(tableStyles(th)),
 	)
 
 	keys := defaultAccessKeys()
@@ -244,6 +239,12 @@ func (s *access) columnsFor(width int) []table.Column {
 		return attemptsColumnsFor(width)
 	}
 	return sessionsColumnsFor(width)
+}
+
+// SetTheme restyles the screen in place after a runtime theme change.
+func (s *access) SetTheme(th theme.Theme) {
+	s.theme = th
+	s.table.SetStyles(tableStyles(th))
 }
 
 // Init starts BOTH chains: the first sessions and attempts rounds

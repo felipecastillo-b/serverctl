@@ -1,6 +1,7 @@
 // Package palette renders the command palette overlay: a filter input
 // above a fuzzy result list over the candidate commands the shell
-// supplies (module jumps plus context actions) (ARCHITECTURE.md §6).
+// supplies (module jumps, context actions and theme presets)
+// (ARCHITECTURE.md §6).
 // While the palette is open it is an exclusive modal, like the help
 // overlay: the shell routes every key and mouse event to it and swallows
 // everything else.
@@ -41,8 +42,9 @@ const (
 // pointer receivers mutate, value receivers read. The zero value is
 // not usable; build it with New. The candidate items are supplied by
 // the shell: module titles in catalog order, optionally followed by
-// context actions. Results are indices into that slice, so the shell
-// can map them back without this package depending on screens.
+// context actions and theme presets. Results are indices into that
+// slice, so the shell can map them back without this package depending
+// on screens.
 type Model struct {
 	titles []string
 	filter textinput.Model
@@ -78,6 +80,9 @@ func (m *Model) SetItems(items []string) {
 		m.cursor = 0
 	}
 }
+
+// SetTheme restyles the palette after a runtime theme change.
+func (m *Model) SetTheme(th theme.Theme) { m.theme = th }
 
 // Open reports whether the palette is currently shown.
 func (m Model) Open() bool { return m.open }

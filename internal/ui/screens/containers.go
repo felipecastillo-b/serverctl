@@ -183,12 +183,7 @@ func newContainers(lister core.ContainerLister, th theme.Theme, interval time.Du
 		table.WithColumns(containerColumnsFor(80)),
 		table.WithFocused(true),
 		table.WithKeyMap(navKeyMap()),
-		table.WithStyles(table.Styles{
-			Header: lipgloss.NewStyle().Bold(true).Foreground(th.Secondary).PaddingRight(1),
-			Cell:   lipgloss.NewStyle().PaddingRight(1),
-			Selected: lipgloss.NewStyle().
-				Foreground(th.Background).Background(th.Primary),
-		}),
+		table.WithStyles(tableStyles(th)),
 	)
 
 	keys := defaultContainersKeys()
@@ -227,6 +222,12 @@ func containerColumnsFor(width int) []table.Column {
 		{Title: "IMAGE", Width: 24},
 		{Title: "UPTIME", Width: 10},
 	}
+}
+
+// SetTheme restyles the screen in place after a runtime theme change.
+func (s *containers) SetTheme(th theme.Theme) {
+	s.theme = th
+	s.table.SetStyles(tableStyles(th))
 }
 
 // Init collects the first round immediately and starts the screen's

@@ -211,12 +211,7 @@ func newStorage(lister core.StorageLister, th theme.Theme, interval time.Duratio
 		table.WithColumns(fsColumnsFor(80)),
 		table.WithFocused(true),
 		table.WithKeyMap(navKeyMap()),
-		table.WithStyles(table.Styles{
-			Header: lipgloss.NewStyle().Bold(true).Foreground(th.Secondary).PaddingRight(1),
-			Cell:   lipgloss.NewStyle().PaddingRight(1),
-			Selected: lipgloss.NewStyle().
-				Foreground(th.Background).Background(th.Primary),
-		}),
+		table.WithStyles(tableStyles(th)),
 	)
 
 	keys := defaultStorageKeys()
@@ -284,6 +279,12 @@ func (s *storage) columnsFor(width int) []table.Column {
 		return diskColumnsFor(width)
 	}
 	return fsColumnsFor(width)
+}
+
+// SetTheme restyles the screen in place after a runtime theme change.
+func (s *storage) SetTheme(th theme.Theme) {
+	s.theme = th
+	s.table.SetStyles(tableStyles(th))
 }
 
 // Init collects the first round immediately — both listings in one

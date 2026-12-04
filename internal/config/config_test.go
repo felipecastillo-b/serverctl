@@ -114,6 +114,36 @@ func TestLoadPartialFileMergesOverDefaults(t *testing.T) {
 	}
 }
 
+// TestLoadAcceptsEveryThemePreset pins the config enum against the
+// palettes the theme package renders: every advertised name loads.
+func TestLoadAcceptsEveryThemePreset(t *testing.T) {
+	for _, name := range config.ThemeNames() {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := config.Load(writeFixture(t, "theme: "+name+"\n"))
+			if err != nil {
+				t.Fatalf("theme %q should load: %v", name, err)
+			}
+			if cfg.Theme != name {
+				t.Errorf("theme = %q, want %q", cfg.Theme, name)
+			}
+		})
+	}
+}
+
+// TestLoadUnknownThemeListsPresets keeps the fail-fast error useful: a
+// typo must name every accepted preset instead of only the first two.
+func TestLoadUnknownThemeListsPresets(t *testing.T) {
+	_, err := config.Load(writeFixture(t, "theme: blue\n"))
+	if err == nil {
+		t.Fatal("expected an error for an unknown theme")
+	}
+	for _, name := range config.ThemeNames() {
+		if !strings.Contains(err.Error(), name) {
+			t.Errorf("error %q must mention theme %q", err, name)
+		}
+	}
+}
+
 func TestLoadInvalid(t *testing.T) {
 	tests := []struct {
 		name string

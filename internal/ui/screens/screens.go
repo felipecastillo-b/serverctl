@@ -207,6 +207,14 @@ type Screen interface {
 	Hints() []key.Binding
 }
 
+// ThemeSetter lets the shell restyle a live screen in place after a
+// runtime theme change. Screens store their palette for render-time
+// styling and reinstall any construction-time styles — the tables —
+// when the preset changes.
+type ThemeSetter interface {
+	SetTheme(theme.Theme)
+}
+
 // All returns one screen per module, in sidebar order, wired to the
 // live collectors.System and the given cadences: the dashboard
 // (system overview), processes, services (systemd units), logs

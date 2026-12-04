@@ -219,6 +219,15 @@ func newLogs(reader core.JournalReader, th theme.Theme, interval time.Duration,
 	}
 }
 
+// SetTheme restyles the screen in place after a runtime theme change.
+// The priority-colored line cache must be rebuilt, not just recolored
+// on the next collection: the theme drives those cached SGR sequences.
+func (s *logs) SetTheme(th theme.Theme) {
+	s.theme = th
+	s.renderLines()
+	s.dirty = true
+}
+
 // Init starts the follow pipeline: the first entry into the screen
 // tails the journal head, and re-entry continues strictly after the
 // stored cursor — the router keeps screen instances alive across tab

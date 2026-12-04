@@ -1,12 +1,13 @@
-// Package theme defines the dark and light color palettes of serverctl.
-// Every UI component derives its lipgloss styles from a Theme.
+// Package theme defines the built-in color palettes of serverctl:
+// dark, light, dracula, nord and gruvbox. Every UI component derives
+// its lipgloss styles from a Theme.
 package theme
 
 import "github.com/charmbracelet/lipgloss"
 
 // Theme is the color set shared by all UI components.
 type Theme struct {
-	// Name identifies the palette: "dark" or "light".
+	// Name identifies the palette: one of the built-in preset names.
 	Name       string
 	Background lipgloss.Color
 	Foreground lipgloss.Color
@@ -61,12 +62,77 @@ func Light() Theme {
 	}
 }
 
+// Dracula returns the Dracula palette: the canonical background,
+// foreground and accent family, with the comment color carrying the
+// muted role.
+func Dracula() Theme {
+	return Theme{
+		Name:       "dracula",
+		Background: lipgloss.Color("#282a36"),
+		Foreground: lipgloss.Color("#f8f8f2"),
+		Primary:    lipgloss.Color("#8be9fd"),
+		Secondary:  lipgloss.Color("#bd93f9"),
+		Accent:     lipgloss.Color("#ff79c6"),
+		Success:    lipgloss.Color("#50fa7b"),
+		Warning:    lipgloss.Color("#f1fa8c"),
+		Danger:     lipgloss.Color("#ff5555"),
+		Muted:      lipgloss.Color("#6272a4"),
+		Border:     lipgloss.Color("#44475a"),
+	}
+}
+
+// Nord returns the Nord palette. Muted is a lightened nord3 rather
+// than the canonical #4c566a: the latter reads at 1.7:1 on the nord0
+// background, below the 3:1 muted threshold.
+func Nord() Theme {
+	return Theme{
+		Name:       "nord",
+		Background: lipgloss.Color("#2e3440"),
+		Foreground: lipgloss.Color("#eceff4"),
+		Primary:    lipgloss.Color("#88c0d0"),
+		Secondary:  lipgloss.Color("#81a1c1"),
+		Accent:     lipgloss.Color("#8fbcbb"),
+		Success:    lipgloss.Color("#a3be8c"),
+		Warning:    lipgloss.Color("#ebcb8b"),
+		Danger:     lipgloss.Color("#bf616a"),
+		Muted:      lipgloss.Color("#7b88a1"),
+		Border:     lipgloss.Color("#4c566a"),
+	}
+}
+
+// Gruvbox returns the Gruvbox dark palette with the canonical accent
+// family; warning uses the orange rather than the yellow accent so
+// threshold warnings stay distinguishable from highlights.
+func Gruvbox() Theme {
+	return Theme{
+		Name:       "gruvbox",
+		Background: lipgloss.Color("#282828"),
+		Foreground: lipgloss.Color("#ebdbb2"),
+		Primary:    lipgloss.Color("#83a598"),
+		Secondary:  lipgloss.Color("#d3869b"),
+		Accent:     lipgloss.Color("#fabd2f"),
+		Success:    lipgloss.Color("#b8bb26"),
+		Warning:    lipgloss.Color("#fe8019"),
+		Danger:     lipgloss.Color("#fb4934"),
+		Muted:      lipgloss.Color("#928374"),
+		Border:     lipgloss.Color("#504945"),
+	}
+}
+
 // FromName maps a config theme name to its palette; unknown names fall back
 // to Dark. Config validation already rejects unknown names, so this is a
 // defensive default.
 func FromName(name string) Theme {
-	if name == "light" {
+	switch name {
+	case "light":
 		return Light()
+	case "dracula":
+		return Dracula()
+	case "nord":
+		return Nord()
+	case "gruvbox":
+		return Gruvbox()
+	default:
+		return Dark()
 	}
-	return Dark()
 }

@@ -41,7 +41,7 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 | Layer | Responsibility | Package |
 |-------|----------------|---------|
 | Entrypoint | CLI flags, config load, process wiring | `cmd/serverctl` |
-| Config | YAML config: theme (dark/light), keybindings, refresh interval | `internal/config` |
+| Config | YAML config: theme preset (dark/light/dracula/nord/gruvbox), keybindings, refresh interval | `internal/config` |
 | Core | Domain models, module registry, collector/action interfaces (ports) | `internal/core` |
 | Collectors | Read-only adapters: procfs (`/proc`), sysfs/hwmon (`/sys`), systemd via D-Bus (`go-systemd`), journal (`sdjournal`), pacman local database (package count), login records (`/var/log/wtmp`, `lastlog`), Docker-compatible Engine API over the local unix socket (containers) | `internal/collectors` |
 | Actions | **Only layer allowed to mutate**: whitelisted service start/stop/restart via D-Bus and process signals, each gated by confirmation | `internal/actions` |
@@ -181,7 +181,7 @@ type ContainerList struct {
 - The shell owns the stack of pushed screens: input and rendering go to the top entry while the sidebar selection stays on the base module. A module switch clears the stack; `esc` pops one entry and re-inits the module when the stack empties.
 - Pushed details wrap their lines to the pane width and scroll: arrows move one row, `pgup`/`pgdn` a page, `ctrl+u`/`ctrl+d` half a page, `home`/`end` the ends, and the wheel one row per notch. Content that fits renders unchanged; a taller body trades the last row for a plain status naming the visible range. The journal entry detail preserves the message's physical lines, aligned under the value column, while the log list row stays single-line.
 - Global keymap (quit, palette, help, sidebar focus) is shadowed by the active screen's keymap (sort, filter, signal).
-- Command palette jumps to any module by fuzzy name (keyboard-only, like the help overlay) and lists context process actions (TERM, KILL, HUP) for the selected process; the shell owns a root confirmation for those actions and the action layer audits every signal outcome. It also lists Start/Stop/Restart for the selected unit: start is direct (not destructive), while stop and restart use the same root confirmation, and the action layer audits the outcome. The help overlay lists every binding active in the current context.
+- Command palette jumps to any module by fuzzy name (keyboard-only, like the help overlay) and lists context process actions (TERM, KILL, HUP) for the selected process; the shell owns a root confirmation for those actions and the action layer audits every signal outcome. It also lists Start/Stop/Restart for the selected unit: start is direct (not destructive), while stop and restart use the same root confirmation, and the action layer audits the outcome. The palette also lists the built-in theme presets: selecting one restyles the shell and every live screen in place and is session-local, never writing the config file. The help overlay lists every binding active in the current context.
 - Mouse: cell-motion events hit-tested against registered zones (sidebar items, table rows, log lines, buttons). A left click on a sidebar entry switches modules and the wheel over the sidebar cycles them like `tab`/`shift+tab`; table screens scroll their selection one row per wheel notch, the same step the arrow keys take.
 - Dashboard attention panel: while it has an actionable row, it shadows the global up/down/select bindings — `↑/↓` (or `k`/`j`, and any `keys` override) select; `enter` jumps to the owning module, Services for failed units, Storage for filesystems, Users for failed SSH attempts, clearing the screen stack and focusing the target's attention data; a left click selects the clicked row and the wheel moves one row per notch. The informational load row is not selectable, and with no actionable row every key and event falls through, so a healthy dashboard keeps the sidebar's old keyboard and mouse behavior.
 - Parity rule: **every mouse action has a keyboard equivalent**; all bindings are configurable via the config file.
@@ -233,7 +233,7 @@ The dependency list is deliberately short; every entry must justify its place.
 |------------|-----------|
 | `charmbracelet/bubbletea` | Elm-style TUI runtime: messages, commands, mouse events. |
 | `charmbracelet/bubbles` | Reusable components: table, text input, viewport. |
-| `charmbracelet/lipgloss` | Styling and dark/light themes. |
+| `charmbracelet/lipgloss` | Styling and the built-in theme presets. |
 | `coreos/go-systemd` (with `godbus/dbus`) | systemd units and journal via D-Bus without shelling out. |
 | `gopkg.in/yaml.v3` | User configuration parsing. |
 

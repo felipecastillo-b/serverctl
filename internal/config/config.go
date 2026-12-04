@@ -16,9 +16,18 @@ import (
 
 // Valid values for Config.Theme.
 const (
-	ThemeDark  = "dark"
-	ThemeLight = "light"
+	ThemeDark    = "dark"
+	ThemeLight   = "light"
+	ThemeDracula = "dracula"
+	ThemeNord    = "nord"
+	ThemeGruvbox = "gruvbox"
 )
+
+// ThemeNames returns every accepted Config.Theme value in the order the
+// README documents them.
+func ThemeNames() []string {
+	return []string{ThemeDark, ThemeLight, ThemeDracula, ThemeNord, ThemeGruvbox}
+}
 
 // DefaultRefreshSeconds is how often screens refresh their data by default.
 const DefaultRefreshSeconds = 2
@@ -41,7 +50,8 @@ const (
 
 // Config holds every user-tunable setting of serverctl.
 type Config struct {
-	// Theme is the UI palette name: "dark" (default) or "light".
+	// Theme is the UI palette name: one of the built-in presets
+	// returned by ThemeNames.
 	Theme string `yaml:"theme"`
 	// RefreshSeconds is the base interval between data refreshes.
 	RefreshSeconds int `yaml:"refresh_seconds"`
@@ -152,8 +162,9 @@ func Load(path string) (Config, error) {
 
 // validate rejects values that would break the UI or monitoring loop.
 func (c Config) validate() error {
-	if c.Theme != ThemeDark && c.Theme != ThemeLight {
-		return fmt.Errorf("theme must be %q or %q, got %q", ThemeDark, ThemeLight, c.Theme)
+	names := ThemeNames()
+	if !slices.Contains(names, c.Theme) {
+		return fmt.Errorf("theme must be one of: %s, got %q", strings.Join(names, ", "), c.Theme)
 	}
 	if c.RefreshSeconds < 1 {
 		return fmt.Errorf("refresh_seconds must be at least 1, got %d", c.RefreshSeconds)
