@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.16.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.16.0) (2026-12-04).**
+**Current release: [v0.17.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.17.0) (2026-12-05).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -37,10 +37,12 @@ listing keeps its `RESULT` verdicts under a color terminal, and the table gains
 the one-row mouse-wheel navigation the other panels already offer, with the Go
 dependency bump merged after v0.14.3 riding along; v0.16.0 is the theme
 release: dark, light, dracula, nord and gruvbox palettes, selectable from the
-config file or switched at runtime from the command palette. This document
-covers what is delivered, how work flows, the live bug queue, and the
-milestones ahead.
-P6 is the active queue; its slice order was fixed on 2026-12-04. Individual
+config file or switched at runtime from the command palette; v0.17.0 is the
+demo release: deterministic `--demo` fixtures, safe simulated actions,
+source-decoupled Dashboard/Processes goldens, and reproducible VHS assets.
+This document covers what is delivered, how work flows, the live bug queue,
+and the milestones ahead.
+P6 is the active queue; P6.2 shipped in v0.17.0 and P6.3 remains. Individual
 slices can still be pruned or refined.
 
 ## 1. How we work
@@ -91,6 +93,7 @@ queue is GitHub issues.
 | P3.5 — Polling efficiency | Services live `ListUnits` + five-minute `ListUnitFiles` cache, loaded-units-only attention, call-count tests | v0.14.2 |
 | P5 — Repository and CI trust | Security policy and private reporting, Dependabot updates, race detector in CI, coverage artifact, weekly vulnerability scan | v0.14.3 |
 | P6.1 — Theme presets | Built-in dracula/nord/gruvbox palettes, config enum, runtime command-palette switching, contrast tests | v0.16.0 |
+| P6.2 — Demo fixtures + VHS | Deterministic `--demo` data and fake ports, Dashboard/Processes source decoupling, simulated actions with no system/audit access, demo goldens, demo-backed README assets | v0.17.0 |
 
 Post-release work: **v0.2.0** — sensors were undetected on all real hardware
 (sysfs symlink walk bug) and now render ordered by usefulness
@@ -200,6 +203,15 @@ gains one-row mouse-wheel navigation in both the sessions and attempts views
 [#119](https://github.com/felipecastillo-b/serverctl/pull/119)). The Go
 minor/patch dependency bump merged after v0.14.3 rides along
 ([#115](https://github.com/felipecastillo-b/serverctl/pull/115)).
+**v0.17.0** — P6.2 demo mode: `internal/demo` fixtures and fake ports behind a
+new `--demo` flag, fixed `demo@serverctl-demo` identity, Dashboard and
+Processes source decoupling, simulated actions that never touch the system or
+the audit log, end-to-end goldens, and README assets re-recorded from the
+deterministic data ([#124](https://github.com/felipecastillo-b/serverctl/issues/124),
+[#125](https://github.com/felipecastillo-b/serverctl/pull/125),
+[#126](https://github.com/felipecastillo-b/serverctl/pull/126),
+[#127](https://github.com/felipecastillo-b/serverctl/issues/127),
+[#128](https://github.com/felipecastillo-b/serverctl/pull/128)).
 
 ### Released versions
 
@@ -226,6 +238,7 @@ minor/patch dependency bump merged after v0.14.3 rides along
 | [`v0.14.3`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.14.3) | 2026-12-03 | P5 repository and CI trust: `SECURITY.md` and private reporting, Dependabot, race detector in CI, coverage artifact, weekly `govulncheck` |
 | [`v0.15.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.15.0) | 2026-12-03 | Users table: attempts verdicts render correctly on color terminals, one-row wheel scrolling; Go dependency bump |
 | [`v0.16.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.16.0) | 2026-12-04 | Theme presets: dracula, nord and gruvbox palettes, runtime command-palette switching |
+| [`v0.17.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.17.0) | 2026-12-05 | P6.2 demo mode: deterministic `--demo` fixtures, simulated actions, demo goldens, reproducible README assets |
 
 ### Shipped modules
 
@@ -237,7 +250,9 @@ action keys, five built-in themes (dark, light, dracula, nord and gruvbox)
 switchable at runtime, and per-module refresh intervals via config. Package
 counting adapts to pacman, dpkg and rpm hosts; sessions prefer logind with a
 utmp fallback; SSH attempts read the journal with auth-log and wtmp fallbacks;
-containers read the local Docker-compatible daemon, rootless sockets first.
+containers read the local Docker-compatible daemon, rootless sockets first. A
+deterministic `--demo` mode renders curated fixtures with simulated actions,
+so the README assets and safe exploration never need a live host.
 
 ## 3. Known limitations
 
@@ -342,20 +357,25 @@ updates the named document before code. AUR publication remains blocked
         stays testable. Shipped in v0.16.0
         ([#121](https://github.com/felipecastillo-b/serverctl/issues/121),
         [#122](https://github.com/felipecastillo-b/serverctl/pull/122)).
-  - [ ] **P6.2 — `--demo` fixtures plus `vhs`** (docs/UI): make the
+  - [x] **P6.2 — `--demo` fixtures plus `vhs`** (docs/UI): make the
         screenshots reproducible. The `vhs` tape shipped in P1
         (`docs/demo.tape`) but records live host data; the gap is
-        deterministic data. Split into:
-    - [ ] **P6.2a — Deterministic demo data**: curated fixtures and fake
+        deterministic data. Shipped in v0.17.0. Split into:
+    - [x] **P6.2a — Deterministic demo data**: curated fixtures and fake
           ports for services, journal, storage, sessions, attempts and
           containers; decouple Dashboard/Processes from concrete
           `collectors.System` so demo data can be injected; add `--demo`
           and an end-to-end golden test. Do not embed
           `internal/collectors/testdata` as-is: it is test-only and
-          contains a symlink.
-    - [ ] **P6.2b — Tape and assets**: record `docs/demo.tape` against
+          contains a symlink. Shipped in v0.17.0
+          ([#124](https://github.com/felipecastillo-b/serverctl/issues/124),
+          [#125](https://github.com/felipecastillo-b/serverctl/pull/125),
+          [#126](https://github.com/felipecastillo-b/serverctl/pull/126)).
+    - [x] **P6.2b — Tape and assets**: record `docs/demo.tape` against
           `--demo`, regenerate the hero GIF and PNGs, and update
-          `docs/README.md`.
+          `docs/README.md`. Shipped in v0.17.0
+          ([#127](https://github.com/felipecastillo-b/serverctl/issues/127),
+          [#128](https://github.com/felipecastillo-b/serverctl/pull/128)).
   - [ ] **P6.3 — Copy/export** (UI): copy the rendered detail or the
         selected log entry. Use OSC52 through the existing `termenv.Copy`
         (no new dependency), inject the copier for tests, add transient
@@ -369,8 +389,9 @@ updates the named document before code. AUR publication remains blocked
       `core` contracts, the `cmd` entrypoint, `help` and `sidebar`.
 - [ ] Replace the table row-hit-test render echo when `bubbles/table` exposes
       its viewport window offsets (upstream-blocked).
-- [ ] Golden tests for the time-dependent Dashboard/Processes screens once
-      clocks are injectable.
+- [x] Golden tests for the time-dependent Dashboard/Processes screens once
+      clocks are injectable. The demo sources and injected clock now freeze
+      both screens end to end; live instances still vary by design.
 - [x] Stabilize the wall-clock `TestNetworkRatesRefreshThroughTracker` with an
       injectable clock. The Network screen now takes a `now` function (the
       `UnitCache` and Containers pattern), so the rate window is exact and the
