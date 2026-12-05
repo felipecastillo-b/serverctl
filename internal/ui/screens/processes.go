@@ -156,6 +156,11 @@ type processes struct {
 	// keeps-last-good bookkeeping of §5: a failed round keeps the
 	// listing standing and the status line ages it.
 	lastGood time.Time
+	// now is the screen's clock for the START column: the table shows a
+	// wall-clock time for today's processes and a date for older ones.
+	// Production defaults to time.Now; demo mode pins it for
+	// deterministic renders.
+	now func() time.Time
 
 	lastWidth int
 }
@@ -191,6 +196,7 @@ func newProcesses(sys ProcessSource, th theme.Theme, sender SignalSender,
 		theme:  th,
 		sender: sender,
 		audit:  actions.Record,
+		now:    time.Now,
 		table:  tbl,
 		filter: filter,
 		keys:   keys,
@@ -568,7 +574,7 @@ func (p *processes) reapply() {
 	}
 
 	p.view = p.filterAndSort()
-	p.table.SetRows(rowsFor(p.view, p.lastWidth))
+	p.table.SetRows(rowsForAt(p.view, p.lastWidth, p.now))
 	if idx := indexOfPID(p.view, pid); idx >= 0 {
 		p.table.SetCursor(idx)
 	} else {
@@ -643,6 +649,11 @@ func indexOfPID(procs []core.Process, pid int) int {
 // column widths so alignment never breaks on long names. The numeric
 // columns are right-aligned so magnitudes line up by digit position.
 func rowsFor(procs []core.Process, width int) []table.Row {
+	return rowsForAt(procs, width, time.Now)
+}
+
+// rowsForAt is rowsFor with the screen's clock for the START column.
+func rowsForAt(procs []core.Process, width int, now func() time.Time) []table.Row {
 	cols := columnsFor(width)
 	rows := make([]table.Row, 0, len(procs))
 	for _, proc := range procs {
@@ -650,7 +661,7 @@ func rowsFor(procs []core.Process, width int) []table.Row {
 			rightAlign(fmt.Sprintf("%.1f", proc.CpuPct), cols[0].Width),
 			rightAlign(clip(format.Bytes(proc.RSS), cols[1].Width), cols[1].Width),
 			clip(proc.User, cols[2].Width),
-			startAt(proc.StartTime),
+			startAt(proc.StartTime, now()),
 			rightAlign(strconv.Itoa(proc.PID), cols[4].Width),
 			clip(proc.Name, cols[5].Width),
 		})
@@ -685,8 +696,7 @@ func clip(s string, n int) string {
 
 // startAt renders a process start time compactly: clock time today, date
 // otherwise.
-func startAt(t time.Time) string {
-	now := time.Now()
+func startAt(t, now time.Time) string {
 	if t.Year() == now.Year() && t.YearDay() == now.YearDay() {
 		return t.Format("15:04")
 	}
@@ -724,7 +734,7 @@ func (p *processes) View(width, height int) string {
 		p.table.SetColumns(columnsFor(width))
 		p.table.SetWidth(width)
 		// Column widths changed: the rows must be reclipped.
-		p.table.SetRows(rowsFor(p.view, width))
+		p.table.SetRows(rowsForAt(p.view, width, p.now))
 	}
 
 	body := height - 1 // status line

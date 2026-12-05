@@ -21,6 +21,7 @@ var version = "dev"
 func main() {
 	showVersion := flag.Bool("version", false, "print version and exit")
 	configPath := flag.String("config", config.Path(), "path to the YAML config file")
+	demoMode := flag.Bool("demo", false, "render deterministic demo data; never reads or changes the system")
 	flag.Usage = func() {
 		// Best-effort usage print: there is no useful recovery if writing
 		// to stderr fails, but errcheck still requires an explicit decision.
@@ -37,7 +38,7 @@ func main() {
 		return
 	}
 
-	if err := run(*configPath); err != nil {
+	if err := runMode(*configPath, *demoMode); err != nil {
 		// Best-effort report: if stderr itself fails, the non-zero exit
 		// code is the only signal left.
 		_, _ = fmt.Fprintf(os.Stderr, "serverctl: %v\n", err)
@@ -46,9 +47,15 @@ func main() {
 }
 
 // run loads the configuration, validates the key overrides before entering
-// the alternate screen, and starts the TUI. A missing config file is not
+// the alternate screen, and starts the live TUI. A missing config file is not
 // an error: config.Load falls back to the defaults.
 func run(configPath string) error {
+	return runMode(configPath, false)
+}
+
+// runMode is run with the demo switch: demo mode swaps the live sources for
+// deterministic fixtures without changing config validation or the TUI.
+func runMode(configPath string, demo bool) error {
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return err
@@ -64,7 +71,11 @@ func run(configPath string) error {
 		return fmt.Errorf("invalid screen keybinding override: %w", err)
 	}
 
-	program := tea.NewProgram(app.New(cfg), tea.WithAltScreen(), tea.WithMouseCellMotion())
+	model := app.New(cfg)
+	if demo {
+		model = app.NewDemo(cfg)
+	}
+	program := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	if _, err := program.Run(); err != nil {
 		return fmt.Errorf("run TUI: %w", err)
 	}

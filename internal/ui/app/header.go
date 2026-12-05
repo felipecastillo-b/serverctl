@@ -56,7 +56,11 @@ func (m Model) headerView() string {
 	if width <= 0 {
 		return ""
 	}
-	left := ansi.Truncate(fmt.Sprintf(" serverctl › %s", m.topScreen().Title()), width, "…")
+	appName := " serverctl"
+	if m.demo {
+		appName += " demo"
+	}
+	left := ansi.Truncate(fmt.Sprintf("%s › %s", appName, m.topScreen().Title()), width, "…")
 	leftWidth := ansi.StringWidth(left)
 
 	line := left

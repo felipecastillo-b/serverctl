@@ -14,6 +14,7 @@ import (
 	"github.com/felipecastillo-b/serverctl/internal/actions"
 	"github.com/felipecastillo-b/serverctl/internal/collectors"
 	"github.com/felipecastillo-b/serverctl/internal/config"
+	"github.com/felipecastillo-b/serverctl/internal/demo"
 	"github.com/felipecastillo-b/serverctl/internal/ui/confirm"
 	"github.com/felipecastillo-b/serverctl/internal/ui/help"
 	"github.com/felipecastillo-b/serverctl/internal/ui/keys"
@@ -74,8 +75,12 @@ type Model struct {
 	// header; empty when neither component is available.
 	identity string
 	// audit records the root confirmation decisions. Production points
-	// it at actions.Record; tests and fixtures inject a sink.
+	// it at actions.Record; demo mode injects a no-op so simulated
+	// actions never create an audit log.
 	audit screens.AuditRecorder
+	// demo marks the shell as the deterministic --demo mode. It only
+	// affects the header marker; data isolation lives in the sources.
+	demo bool
 }
 
 // paletteActionKind distinguishes the context-action families the palette
@@ -106,11 +111,12 @@ type paletteAction struct {
 
 // Options carries the injectable wiring of the root model: the source
 // bundle, the header identity and the audit sink. Production builds them
-// from the live system; tests inject fixtures.
+// from the live system; tests and --demo inject fixtures.
 type Options struct {
 	Sources  screens.Sources
 	Identity string
 	Audit    screens.AuditRecorder
+	Demo     bool
 }
 
 // New builds the root model against the live kernel interfaces.
@@ -128,6 +134,18 @@ func NewWithSystem(cfg config.Config, sys collectors.System) Model {
 	return NewWithOptions(cfg, Options{
 		Sources:  screens.SourcesFromSystem(sys),
 		Identity: headerIdentity(sys),
+	})
+}
+
+// NewDemo builds the root model over the deterministic demo sources: fixed
+// data, a fixed identity and simulated actions with no system or audit
+// access.
+func NewDemo(cfg config.Config) Model {
+	return NewWithOptions(cfg, Options{
+		Sources:  demo.Sources(),
+		Identity: demo.Identity,
+		Audit:    demo.NoopAudit,
+		Demo:     true,
 	})
 }
 
@@ -191,6 +209,7 @@ func NewWithOptions(cfg config.Config, opts Options) Model {
 
 		identity: opts.Identity,
 		audit:    audit,
+		demo:     opts.Demo,
 	}
 }
 

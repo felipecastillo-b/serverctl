@@ -21,6 +21,18 @@ func writeConfig(t *testing.T, body string) string {
 // TestRunRejectsInvalidConfig covers every rejection path that returns
 // before the TUI starts. A valid config is deliberately absent: run would
 // launch Bubble Tea and block until the test harness kills it.
+// TestRunModeDemoStillValidatesConfig proves --demo does not bypass config
+// validation: demo only swaps the data sources after a valid config.
+func TestRunModeDemoStillValidatesConfig(t *testing.T) {
+	err := runMode(writeConfig(t, "theme: nope\n"), true)
+	if err == nil {
+		t.Fatal("runMode(demo) with an invalid theme returned nil")
+	}
+	if !strings.Contains(err.Error(), "theme must be") {
+		t.Errorf("error %q does not contain %q", err, "theme must be")
+	}
+}
+
 func TestRunRejectsInvalidConfig(t *testing.T) {
 	tests := []struct {
 		name string

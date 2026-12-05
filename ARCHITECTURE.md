@@ -45,6 +45,7 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 | Core | Domain models, module registry, collector/action interfaces (ports) | `internal/core` |
 | Collectors | Read-only adapters: procfs (`/proc`), sysfs/hwmon (`/sys`), systemd via D-Bus (`go-systemd`), journal (`sdjournal`), pacman local database (package count), login records (`/var/log/wtmp`, `lastlog`), Docker-compatible Engine API over the local unix socket (containers) | `internal/collectors` |
 | Actions | **Only layer allowed to mutate**: whitelisted service start/stop/restart via D-Bus and process signals, each gated by confirmation | `internal/actions` |
+| Demo | Deterministic fixtures for `--demo`; implements the screen read ports with curated data and simulates every action without system or audit access | `internal/demo` |
 | UI | Bubble Tea root model, screen router, sidebar, reusable components (table, modal, palette, help overlay), themes, keymap | `internal/ui` |
 
 ## 3. Modules
@@ -69,6 +70,8 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 Dashboard and Processes ride the shell-wide `refresh_seconds` ticker; every other chain is self-ticked with its own default, and the config file's `intervals` section overrides any of them (per-key merge in seconds, minimum 1). Services refreshes live state with `ListUnits` on every round and caches the expensive `ListUnitFiles` enablement metadata for five minutes (single-flight, last-good on failure); the attention panel reads only `ListUnits`, because failed units are always loaded and the panel must not pay the file-listing cost. The attention panel is the dashboard's own slow chain: units, filesystems and SSH attempts refresh on `intervals.attention` (30 s default) and the chain dies when the dashboard is left, while the load row reads the live 2 s snapshot instead of waiting for the slow round.
 
 Sensors arrive pre-ordered by dashboard usefulness (CPU headline temps first, unknown chips last); the Sensors collector owns the ordering, and the Dashboard renders its slice unmodified.
+
+`--demo` swaps the live source bundle for `internal/demo`: the same screen ports, backed by curated fixtures and a fixed clock. The demo source never reads `/proc`, `/sys`, D-Bus, the journal or a local socket; its signal and unit adapters simulate success, and both the app gate and the screen-owned modal records use a no-op audit sink. The live path remains `collectors.System` plus `actions.Actor`.
 
 ## 4. Data models
 
@@ -241,7 +244,7 @@ The dependency list is deliberately short; every entry must justify its place.
 
 - Parsers (`/proc`, `/sys`, pacman output) are tested with golden files under `testdata/`.
 - The Services unit-file cache is tested with injected clocks and call counters: live `ListUnits` runs every round, `ListUnitFiles` only on TTL expiry, concurrent rounds share one refresh, and a failed refresh keeps the last good file state. The Network screen takes the same injected clock, so its rate window is exact and the suite is stable under `-race`.
-- TUI flows are tested with `teatest`: drive messages in, assert the rendered view.
+- TUI flows are tested with `teatest`: drive messages in, assert the rendered view. The demo sources have unit tests for determinism and data shape, and the demo dashboard/processes renders are frozen as golden files through the real shell; demo action tests assert that no audit log is created.
 - `internal/actions` sits behind interfaces so tests run against fakes — no test mutates a real system. CI runs build, vet, lint and `go test -race` on every pull request, publishes the coverage profile as a workflow artifact, and runs `govulncheck` weekly on a schedule rather than per pull request.
 
 ## 11. Non-goals (MVP)
