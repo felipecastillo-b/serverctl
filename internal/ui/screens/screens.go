@@ -256,6 +256,7 @@ func All(th theme.Theme, src Sources, cad Cadences,
 		case Processes:
 			processes := newProcesses(src.Processes, th, src.Signal, screenKeys["processes"])
 			processes.setAudit(src.Audit)
+			processes.now = src.Now
 			out[i] = processes
 		case Services:
 			// src.Services is collectors.UnitCache in live mode: live
