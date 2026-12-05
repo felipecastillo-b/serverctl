@@ -1,0 +1,34 @@
+ serverctl demo › Dashboard                                                                         demo@serverctl-demo 
+▎ Dashboard             serverctl-demo · Demo Edge Server                                                               
+  Processes             kernel 6.12.7-demo · up 18d 7h                                                                  
+  Services                                                                                                              
+  Logs                  Attention                                                                                       
+  Storage               ▸ Failed units (2)      backup.service, fail2ban.service                                        
+  Network                 Filesystems ≥85% (1)  /var 91%                                                                
+  Packages                Failed SSH (4, 24h)   root@198.51.100.23, admin@198.51.100.23, demo@203.0.113.9, +1           
+  Users                                                                                                                 
+  Containers            CPU  AMD EPYC 7B13 8-Core Processor · 8 cores                                                   
+                        total  █████████░░░░░░░░░░░░░░░░░░░  35.1%                                                      
+                                                                                                                        
+                            0  ███████░░░░░░░░░░░░░░░░░░░░░  28.0%                                                      
+                            1  █████████░░░░░░░░░░░░░░░░░░░  34.0%                                                      
+                            2  ███████████░░░░░░░░░░░░░░░░░  41.0%                                                      
+                            3  ██████░░░░░░░░░░░░░░░░░░░░░░  22.0%                                                      
+                            4  ███████████████░░░░░░░░░░░░░  55.0%                                                      
+                            5  ██████████░░░░░░░░░░░░░░░░░░  37.0%                                                      
+                            6  █████░░░░░░░░░░░░░░░░░░░░░░░  18.0%                                                      
+                            7  ████████████░░░░░░░░░░░░░░░░  46.0%                                                      
+                                                                                                                        
+                        Memory  ████████████░░░░░░░░░░░░░░░░  43.8%  14.0 GiB / 32.0 GiB                                
+                        swap    █░░░░░░░░░░░░░░░░░░░░░░░░░░░   6.2%  512.0 MiB / 8.0 GiB                                
+                                                                                                                        
+                        Load  8 cores · 1m 1.42  5m 1.18  15m 0.96                                                      
+                        ████░░░░░░░░░░░░░░░░░░░░░░░░ 18% (1m)                                                           
+                                                                                                                        
+                        Sensors  max 46°C                                                                               
+                        coretemp  Package id 0   46°C                                                                   
+                                  Core 0         42°C                                                                   
+                                  Core 1         44°C                                                                   
+                                  Core 2         43°C                                                                   
+                                  Core 3         45°C                                                                   
+ q quit  ·  ctrl+p palette  ·  ? help  ·  tab next module  ·  shift+tab prev module  ·  ↑/k up  ·  ↓/j down             

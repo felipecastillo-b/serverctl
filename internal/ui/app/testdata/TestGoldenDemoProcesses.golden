@@ -1,0 +1,34 @@
+ serverctl demo › Processes                                                                         demo@serverctl-demo 
+  Dashboard               CPU%        MEM USER       START      PID NAME                                                
+▎ Processes               17.5  640.0 MiB demo       11:32     1701 node                                                
+  Services                12.0    1.2 GiB postgres   Nov24     1180 postgres                                            
+  Logs                     9.5   96.0 MiB redis      Nov24     1210 redis-server                                        
+  Storage                  8.0   42.0 MiB http       Dec01     1105 nginx                                               
+  Network                  6.0  512.0 MiB prometheus Nov29     1602 prometheus                                          
+  Packages                 4.0  210.0 MiB root       Nov27     1440 dockerd                                             
+  Users                    3.0  140.0 MiB root       Nov27     1455 containerd                                          
+  Containers               2.5  380.0 MiB demo       11:32     1810 python3                                             
+                           2.0   12.0 MiB root       Nov16        1 systemd                                             
+                           1.0   14.0 MiB root       Nov16      812 sshd                                                
+                           0.8   38.0 MiB root       Nov16      412 systemd-journald                                    
+                           0.5    9.0 MiB root       Nov16      512 systemd-udevd                                       
+                           0.4    4.0 MiB root       Nov16      901 crond                                               
+                           0.3   64.0 MiB root       Nov24     2001 fail2ban-server                                     
+                           0.2    9.0 MiB systemd-r… Nov16      511 systemd-resolve                                     
+                           0.2   18.0 MiB root       Dec01     1104 nginx                                               
+                           0.1    6.0 MiB demo       14:17     2100 bash                                                
+                           0.0        0 B root       Nov16        2 kthreadd                                            
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                        18 processes · sort cpu ↓                                                                       
+ q quit  ·  ctrl+p palette  ·  ? help  ·  tab next module  ·  shift+tab prev module  ·  ↑/k up  ·  ↓/j down             
