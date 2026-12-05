@@ -27,9 +27,13 @@ type dashboardDataMsg struct {
 
 // dashboard is the live system overview screen.
 type dashboard struct {
-	sys     collectors.System
+	sys     DashboardSource
 	theme   theme.Theme
 	tracker *collectors.CPUTracker
+	// now is the screen's clock for attention recency and last-good
+	// stamps. Production defaults to time.Now; demo mode pins it so the
+	// rendered ages are deterministic.
+	now     func() time.Time
 	snap    core.ServerSnapshot
 	sensors []core.SensorReading
 	errs    map[string]error
@@ -55,14 +59,25 @@ type dashboard struct {
 // with th. attentionInterval is the slow attention chain cadence (zero
 // falls back to the built-in §3 default); nav is the resolved global
 // navigation keymap the attention panel shares.
-func NewDashboard(sys collectors.System, th theme.Theme, attentionInterval time.Duration, nav NavKeys) Screen {
+func NewDashboard(sys DashboardSource, th theme.Theme, attentionInterval time.Duration, nav NavKeys) Screen {
+	return newDashboard(sys, th, attentionInterval, nav, time.Now)
+}
+
+// newDashboard is the concrete constructor; All passes the source bundle's
+// clock, tests keep the default wall clock through NewDashboard.
+func newDashboard(sys DashboardSource, th theme.Theme, attentionInterval time.Duration,
+	nav NavKeys, now func() time.Time) *dashboard {
 	if attentionInterval <= 0 {
 		attentionInterval = defaultAttentionInterval
+	}
+	if now == nil {
+		now = time.Now
 	}
 	return &dashboard{
 		sys:               sys,
 		theme:             th,
 		tracker:           &collectors.CPUTracker{},
+		now:               now,
 		lastGood:          map[string]time.Time{},
 		attention:         newAttentionState(),
 		nav:               nav.withDefaults(),
@@ -98,7 +113,7 @@ func (d *dashboard) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		// anchor. The wholesale snap replace that used to live here
 		// was the one place a failed round blanked good data.
 		d.errs = msg.errs
-		good := time.Now()
+		good := d.now()
 		if _, failed := msg.errs["identity"]; !failed {
 			d.snap.Hostname = msg.snapshot.Hostname
 			d.lastGood["identity"] = good
@@ -137,7 +152,7 @@ func (d *dashboard) collect() tea.Cmd {
 	return func() tea.Msg {
 		var msg dashboardDataMsg
 		msg.errs = map[string]error{}
-		msg.snapshot.At = time.Now()
+		msg.snapshot.At = d.now()
 
 		host, err := d.sys.Hostname()
 		if err != nil {

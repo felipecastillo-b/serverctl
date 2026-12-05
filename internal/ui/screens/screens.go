@@ -9,7 +9,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/felipecastillo-b/serverctl/internal/actions"
-	"github.com/felipecastillo-b/serverctl/internal/collectors"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
 
@@ -216,13 +215,13 @@ type ThemeSetter interface {
 }
 
 // All returns one screen per module, in sidebar order, wired to the
-// live collectors.System and the given cadences: the dashboard
-// (system overview), processes, services (systemd units), logs
-// (journal tail), storage (mounts and disks), network (interfaces
-// and sockets), packages (installed count), users (login sessions
-// and SSH attempts) and containers (local Docker/Podman daemon
-// listing). A module whose milestone has not landed yet
-// would keep its catalog stub; with m10d all nine are live.
+// source bundle and the given cadences: the dashboard (system
+// overview), processes, services (systemd units), logs (journal tail),
+// storage (mounts and disks), network (interfaces and sockets),
+// packages (installed count), users (login sessions and SSH attempts)
+// and containers (local Docker/Podman daemon listing). The live app
+// builds Sources from collectors.System and actions.Actor (see
+// SourcesFromSystem); --demo builds it from internal/demo.
 //
 // All() is the intervals injection point of ARCHITECTURE.md §3: the
 // app resolves the config's `intervals` section into cad, and each
@@ -230,55 +229,70 @@ type ThemeSetter interface {
 // receive both of theirs). screenKeys is the config's `screen_keys`
 // section, passed to each screen that adopted overrides; absent screens
 // keep their built-in bindings.
-func All(th theme.Theme, sys collectors.System, cad Cadences,
+func All(th theme.Theme, src Sources, cad Cadences,
 	screenKeys map[string]map[string]string, nav NavKeys) []Screen {
 	out := make([]Screen, len(catalog))
-	// One cache serves the Services screen for the whole session: live
-	// ListUnits state every round, ListUnitFiles metadata on a slow TTL.
-	unitCache := collectors.NewUnitCache(sys)
+
+	// Resolve the optional adapters once. A nil source is a wiring bug,
+	// but the defaults keep a partially built Sources from panicking in
+	// the live path.
+	if src.Signal == nil {
+		src.Signal = actions.Actor{}
+	}
+	if src.Units == nil {
+		src.Units = actions.Actor{}
+	}
+	if src.Audit == nil {
+		src.Audit = actions.Record
+	}
+	if src.Now == nil {
+		src.Now = time.Now
+	}
+
 	for i, s := range catalog {
 		switch s.id {
 		case Dashboard:
-			out[i] = NewDashboard(sys, th, cad.Attention, nav)
+			out[i] = newDashboard(src.Dashboard, th, cad.Attention, nav, src.Now)
 		case Processes:
-			out[i] = NewProcesses(sys, th, actions.Actor{}, screenKeys["processes"])
+			processes := newProcesses(src.Processes, th, src.Signal, screenKeys["processes"])
+			processes.setAudit(src.Audit)
+			out[i] = processes
 		case Services:
-			// collectors.UnitCache implements core.UnitLister by
-			// merging live ListUnits state with cached ListUnitFiles
-			// metadata; actions.Actor implements core.UnitManager
-			// (m4a).
-			out[i] = NewServices(unitCache, th, actions.Actor{}, cad.Services, screenKeys["services"])
+			// src.Services is collectors.UnitCache in live mode: live
+			// ListUnits state every round, ListUnitFiles metadata on a
+			// slow TTL. src.Units is actions.Actor in live mode (m4a).
+			services := newServices(src.Services, th, src.Units, cad.Services, screenKeys["services"])
+			services.setAudit(src.Audit)
+			out[i] = services
 		case Logs:
-			// collectors.System implements core.JournalReader over
-			// sdjournal (m4c).
-			out[i] = NewLogs(sys, th, cad.Logs, screenKeys["logs"])
+			// src.Journal is collectors.System over sdjournal (m4c).
+			out[i] = NewLogs(src.Journal, th, cad.Logs, screenKeys["logs"])
 		case Storage:
-			// collectors.System implements core.StorageLister over
-			// /proc/mounts, statfs and /proc/diskstats (m5a).
-			out[i] = NewStorage(sys, th, cad.Storage, screenKeys["storage"])
+			// src.Storage is collectors.System over /proc/mounts,
+			// statfs and /proc/diskstats (m5a).
+			out[i] = NewStorage(src.Storage, th, cad.Storage, screenKeys["storage"])
 		case Network:
-			// collectors.System implements core.NetLister over
-			// /proc/net/dev + netlink and core.SocketLister over
-			// /proc/net/{tcp,tcp6,udp,udp6} (m5b). Both chain
-			// intervals: interfaces and sockets.
-			out[i] = NewNetwork(sys, sys, th, cad.NetworkInterfaces, cad.NetworkSockets,
-				screenKeys["network"])
+			// src.Net/src.Sockets are collectors.System over
+			// /proc/net/dev + netlink and /proc/net/{tcp,tcp6,udp,udp6}
+			// (m5b). Both chain intervals: interfaces and sockets.
+			out[i] = NewNetwork(src.Net, src.Sockets, th, cad.NetworkInterfaces,
+				cad.NetworkSockets, screenKeys["network"])
 		case Packages:
-			// collectors.System implements core.PackageCounter over
-			// the pacman local database with a `pacman -Qq` fixed-argv
-			// fallback (m6a).
-			out[i] = NewPackages(sys, th, cad.Packages)
+			// src.Packages is collectors.System over the pacman local
+			// database with a `pacman -Qq` fixed-argv fallback (m6a).
+			out[i] = NewPackages(src.Packages, th, cad.Packages)
 		case Users:
-			// collectors.System implements core.SessionLister over
-			// logind D-Bus with a utmp fallback, and
-			// core.SSHAttemptLister over the sshd unit's journal
-			// (m6b). Both chain intervals: sessions and attempts.
-			out[i] = NewAccess(sys, sys, th, cad.UsersSessions, cad.UsersAttempts,
-				screenKeys["users"])
+			// src.Sessions/src.Attempts are collectors.System over
+			// logind D-Bus with a utmp fallback, and the sshd unit's
+			// journal (m6b). Both chain intervals: sessions and attempts.
+			out[i] = NewAccess(src.Sessions, src.Attempts, th, cad.UsersSessions,
+				cad.UsersAttempts, screenKeys["users"])
 		case Containers:
-			// collectors.System implements core.ContainerLister over
-			// the local Docker-compatible unix socket (m10b).
-			out[i] = NewContainers(sys, th, cad.Containers, screenKeys["containers"])
+			// src.Containers is collectors.System over the local
+			// Docker-compatible unix socket (m10b).
+			containers := newContainers(src.Containers, th, cad.Containers, screenKeys["containers"])
+			containers.now = src.Now
+			out[i] = containers
 		default:
 			out[i] = s
 		}

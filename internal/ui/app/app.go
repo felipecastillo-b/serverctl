@@ -73,6 +73,9 @@ type Model struct {
 	// identity is the "user@host" label rendered at the right of the
 	// header; empty when neither component is available.
 	identity string
+	// audit records the root confirmation decisions. Production points
+	// it at actions.Record; tests and fixtures inject a sink.
+	audit screens.AuditRecorder
 }
 
 // paletteActionKind distinguishes the context-action families the palette
@@ -101,24 +104,68 @@ type paletteAction struct {
 	confirm   bool
 }
 
+// Options carries the injectable wiring of the root model: the source
+// bundle, the header identity and the audit sink. Production builds them
+// from the live system; tests inject fixtures.
+type Options struct {
+	Sources  screens.Sources
+	Identity string
+	Audit    screens.AuditRecorder
+}
+
 // New builds the root model against the live kernel interfaces.
 func New(cfg config.Config) Model {
-	return NewWithSystem(cfg, collectors.New("/"))
+	sys := collectors.New("/")
+	return NewWithOptions(cfg, Options{
+		Sources:  screens.SourcesFromSystem(sys),
+		Identity: headerIdentity(sys),
+	})
 }
 
 // NewWithSystem builds the root model reading system data from sys. Tests
 // point it at collector fixtures; production always uses New.
 func NewWithSystem(cfg config.Config, sys collectors.System) Model {
+	return NewWithOptions(cfg, Options{
+		Sources:  screens.SourcesFromSystem(sys),
+		Identity: headerIdentity(sys),
+	})
+}
+
+// NewWithOptions builds the root model from the injected wiring. Nil
+// adapters fall back to the live action layer, the real audit log and the
+// wall clock, so New and NewWithSystem keep their old behavior.
+func NewWithOptions(cfg config.Config, opts Options) Model {
 	global := keys.DefaultGlobal()
 	_ = global.ApplyOverrides(cfg.Keys)
 
+	src := opts.Sources
+	if src.Signal == nil {
+		src.Signal = actions.Actor{}
+	}
+	if src.Units == nil {
+		src.Units = actions.Actor{}
+	}
+	audit := opts.Audit
+	if audit == nil {
+		audit = src.Audit
+	}
+	if audit == nil {
+		audit = actions.Record
+	}
+	src.Audit = audit
+	if src.Now == nil {
+		src.Now = time.Now
+	}
+
 	th := theme.FromName(cfg.Theme)
-	list := screens.All(th, sys, cadences(cfg), cfg.ScreenKeys, navKeys(global))
+	list := screens.All(th, src, cadences(cfg), cfg.ScreenKeys, navKeys(global))
 	titles := make([]string, len(list))
 	for i, s := range list {
 		titles[i] = s.Title()
 	}
-	actor := actions.Actor{}
+
+	signal := src.Signal
+	units := src.Units
 
 	return Model{
 		cfg:     cfg,
@@ -128,21 +175,22 @@ func NewWithSystem(cfg config.Config, sys collectors.System) Model {
 		screens: list,
 		palette: palette.New(titles, th),
 		confirm: confirm.New("", th),
-		signal:  actor.Signal,
+		signal:  signal.Signal,
 		unitAction: func(action screens.UnitAction, unit string) error {
 			switch action {
 			case screens.UnitStop:
-				return actor.Stop(unit)
+				return units.Stop(unit)
 			case screens.UnitRestart:
-				return actor.Restart(unit)
+				return units.Restart(unit)
 			default:
-				return actor.Start(unit)
+				return units.Start(unit)
 			}
 		},
 		active: screens.Dashboard,
 		now:    time.Now(),
 
-		identity: headerIdentity(sys),
+		identity: opts.Identity,
+		audit:    audit,
 	}
 }
 
@@ -489,6 +537,15 @@ func paletteResult(act paletteAction, err error, cancelled bool) tea.Msg {
 		PID: act.pid, Signal: act.sig, Err: err, Cancelled: cancelled}
 }
 
+// recordAudit writes one root decision through the injected sink, falling
+// back to the real audit log for a zero-value model.
+func (m Model) recordAudit(action, target, result, detail string) error {
+	if m.audit == nil {
+		return actions.Record(action, target, result, detail)
+	}
+	return m.audit(action, target, result, detail)
+}
+
 // resolveRootConfirm closes the root confirmation once decided and, when
 // confirmed, dispatches the pending palette action. The shell records the
 // decision before any dispatch; a failed confirmed audit aborts the
@@ -502,7 +559,7 @@ func (m Model) resolveRootConfirm() (Model, tea.Cmd) {
 		m.confirmOpen = false
 		m.pendingAction = paletteAction{}
 		auditAction, target := auditDecision(action)
-		err := actions.Record(auditAction, target, "confirmed", "")
+		err := m.recordAudit(auditAction, target, "confirmed", "")
 		if err != nil {
 			return m, func() tea.Msg { return paletteResult(action, err, false) }
 		}
@@ -511,7 +568,7 @@ func (m Model) resolveRootConfirm() (Model, tea.Cmd) {
 		m.confirmOpen = false
 		m.pendingAction = paletteAction{}
 		auditAction, target := auditDecision(action)
-		err := actions.Record(auditAction, target, "denied", "")
+		err := m.recordAudit(auditAction, target, "denied", "")
 		return m, func() tea.Msg { return paletteResult(action, err, true) }
 	}
 	return m, nil

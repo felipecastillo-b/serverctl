@@ -11,7 +11,7 @@ import (
 // module screen accepts a runtime theme change so the command palette
 // can restyle the live UI without rebuilding it.
 func TestEveryScreenRestylesOnThemeChange(t *testing.T) {
-	list := All(theme.Dark(), collectors.New("../../collectors/testdata"), Cadences{}, nil, NavKeys{})
+	list := All(theme.Dark(), SourcesFromSystem(collectors.New("../../collectors/testdata")), Cadences{}, nil, NavKeys{})
 	for i, s := range list {
 		setter, ok := s.(ThemeSetter)
 		if !ok {
