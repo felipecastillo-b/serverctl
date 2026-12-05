@@ -12,8 +12,8 @@ One SSH session, one binary: dashboard, processes, services and journal, storage
 network, packages, sessions and containers. Read-only by default, with every
 mutation whitelisted, confirmed, polkit-gated and audited.
 
-**Status:** [v0.16.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.16.0)
-(2026-12-04) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
+**Status:** [v0.17.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.17.0)
+(2026-12-05) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
 [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
 ## Why serverctl?
@@ -66,6 +66,7 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 ## Features
 
 - Host identity: `user@host` in the header, right-aligned and dropped cleanly on narrow terminals
+- Deterministic `--demo` mode: curated fixtures for every screen, simulated actions, and no system or audit access
 - Built-in themes: dark, light, dracula, nord and gruvbox, selected with the `theme` config key or switched at runtime from the command palette
 - Dashboard attention panel: failed units, filesystems at or above 85%, load over core capacity and recent failed SSH attempts, with `enter` jumping to the owning module
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
