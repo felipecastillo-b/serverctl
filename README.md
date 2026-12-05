@@ -86,9 +86,16 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 
 ```bash
 bin/serverctl                  # launch the TUI (q or ctrl+c quits, ? help, ctrl+p palette)
+bin/serverctl -demo            # deterministic demo data; no system access, actions simulated
 bin/serverctl -config FILE     # launch with a specific config file
 bin/serverctl -version         # print the build version and exit
 ```
+
+Demo mode renders curated fixtures for every screen and a fixed
+`demo@serverctl-demo` identity, with simulated process and unit actions. It
+never reads `/proc`, `/sys`, D-Bus, the journal or local sockets, and never
+writes the audit log, so it is safe for screenshots and for exploring the TUI
+on a machine you do not want to inspect.
 
 ## Configuration
 
