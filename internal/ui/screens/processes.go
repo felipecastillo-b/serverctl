@@ -124,9 +124,12 @@ func (k *processKeys) hints() []key.Binding {
 // processes is the live process table screen: sort, filter and confirmation
 // gated signals over the /proc listing collected by m3a.
 type processes struct {
-	sys     collectors.System
-	theme   theme.Theme
-	sender  SignalSender
+	sys    ProcessSource
+	theme  theme.Theme
+	sender SignalSender
+	// audit records the modal decisions the action backend cannot see.
+	// Production defaults to actions.Record; demo injects a no-op.
+	audit   AuditRecorder
 	tracker collectors.ProcessTracker
 	keys    processKeys
 
@@ -160,13 +163,13 @@ type processes struct {
 // NewProcesses builds the processes screen collecting from sys, rendering
 // with th and delivering signals through sender. overrides are the screen's
 // entries of the config's screen_keys section.
-func NewProcesses(sys collectors.System, th theme.Theme, sender SignalSender, overrides map[string]string) Screen {
+func NewProcesses(sys ProcessSource, th theme.Theme, sender SignalSender, overrides map[string]string) Screen {
 	return newProcesses(sys, th, sender, overrides)
 }
 
 // newProcesses is the concrete constructor; tests use it for white-box
 // state assertions.
-func newProcesses(sys collectors.System, th theme.Theme, sender SignalSender,
+func newProcesses(sys ProcessSource, th theme.Theme, sender SignalSender,
 	overrides map[string]string) *processes {
 	filter := textinput.New()
 	filter.Prompt = "/"
@@ -187,6 +190,7 @@ func newProcesses(sys collectors.System, th theme.Theme, sender SignalSender,
 		sys:    sys,
 		theme:  th,
 		sender: sender,
+		audit:  actions.Record,
 		table:  tbl,
 		filter: filter,
 		keys:   keys,
@@ -195,6 +199,22 @@ func newProcesses(sys collectors.System, th theme.Theme, sender SignalSender,
 		desc:      true,
 		lastWidth: -1,
 	}
+}
+
+// setAudit replaces the audit sink; All uses it to install the demo no-op.
+func (p *processes) setAudit(audit AuditRecorder) {
+	if audit != nil {
+		p.audit = audit
+	}
+}
+
+// recordAudit writes one modal decision, falling back to the live sink when
+// a zero-value screen has no injected recorder.
+func (p *processes) recordAudit(action, target, result, detail string) error {
+	if p.audit == nil {
+		return actions.Record(action, target, result, detail)
+	}
+	return p.audit(action, target, result, detail)
 }
 
 // navKeyMap narrows the table to pure navigation keys: the screen claims
@@ -492,7 +512,7 @@ func (p *processes) resolveModal() tea.Cmd {
 		pid, sig, name := p.modalPID, p.modalSig, p.modalName
 		p.modalOpen = false
 		target := fmt.Sprintf("pid %d (%s)", pid, name)
-		if err := actions.Record("process.signal", target, "confirmed", ""); err != nil {
+		if err := p.recordAudit("process.signal", target, "confirmed", ""); err != nil {
 			p.status = fmt.Sprintf("%s pid %d failed: %v", sig, pid, err)
 			return nil
 		}
@@ -500,7 +520,7 @@ func (p *processes) resolveModal() tea.Cmd {
 	case confirm.Denied:
 		p.modalOpen = false
 		p.status = "cancelled"
-		if err := actions.Record("process.signal",
+		if err := p.recordAudit("process.signal",
 			fmt.Sprintf("pid %d (%s)", p.modalPID, p.modalName), "denied", ""); err != nil {
 			p.status = fmt.Sprintf("cancelled (audit failed: %v)", err)
 		}

@@ -157,9 +157,9 @@ func (d *dashboard) tickAttention() tea.Cmd {
 // load row reads that live state.
 func (d *dashboard) collectAttention() tea.Cmd {
 	return func() tea.Msg {
-		return collectAttentionRound(
+		return collectAttentionRoundAt(
 			d.sys.LoadedUnits, d.sys.Filesystems, d.sys.Attempts,
-			attentionCollectionTimeout,
+			attentionCollectionTimeout, d.now,
 		)
 	}
 }
@@ -176,8 +176,24 @@ func collectAttentionRound(
 	attemptsFn func() ([]core.SSHAttempt, error),
 	timeout time.Duration,
 ) attentionDataMsg {
+	return collectAttentionRoundAt(unitsFn, filesystemsFn, attemptsFn, timeout, time.Now)
+}
+
+// collectAttentionRoundAt is collectAttentionRound with an injected clock for
+// the SSH recency window. The dashboard passes its own clock so demo mode's
+// fixed timestamps stay actionable; tests keep the wall-clock wrapper above.
+func collectAttentionRoundAt(
+	unitsFn func() ([]core.Service, error),
+	filesystemsFn func() ([]core.Partition, error),
+	attemptsFn func() ([]core.SSHAttempt, error),
+	timeout time.Duration,
+	now func() time.Time,
+) attentionDataMsg {
 	if timeout <= 0 {
 		timeout = attentionCollectionTimeout
+	}
+	if now == nil {
+		now = time.Now
 	}
 
 	msg := attentionDataMsg{errs: map[string]error{}}
@@ -215,7 +231,7 @@ func collectAttentionRound(
 			case attentionFilesystemsSource:
 				msg.filesystems = result.filesystems
 			case attentionSSHSource:
-				msg.failedAttempts = recentFailedAttempts(result.attempts, time.Now())
+				msg.failedAttempts = recentFailedAttempts(result.attempts, now())
 			}
 		case <-timer.C:
 			for _, source := range []attentionSource{

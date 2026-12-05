@@ -166,6 +166,9 @@ type services struct {
 	lister  core.UnitLister
 	manager core.UnitManager
 	theme   theme.Theme
+	// audit records the modal decisions the action backend cannot see.
+	// Production defaults to actions.Record; demo injects a no-op.
+	audit AuditRecorder
 
 	keys servicesKeys
 
@@ -236,6 +239,7 @@ func newServices(lister core.UnitLister, th theme.Theme, manager core.UnitManage
 		lister:  lister,
 		manager: manager,
 		theme:   th,
+		audit:   actions.Record,
 		table:   tbl,
 		filter:  filter,
 		keys:    keys,
@@ -245,6 +249,22 @@ func newServices(lister core.UnitLister, th theme.Theme, manager core.UnitManage
 		lastWidth: -1,
 		interval:  interval,
 	}
+}
+
+// setAudit replaces the audit sink; All uses it to install the demo no-op.
+func (s *services) setAudit(audit AuditRecorder) {
+	if audit != nil {
+		s.audit = audit
+	}
+}
+
+// recordAudit writes one modal decision, falling back to the live sink when
+// a zero-value screen has no injected recorder.
+func (s *services) recordAudit(action, target, result, detail string) error {
+	if s.audit == nil {
+		return actions.Record(action, target, result, detail)
+	}
+	return s.audit(action, target, result, detail)
 }
 
 // unitColumnsFor lays out the units table for a given width; the
@@ -554,13 +574,13 @@ func (s *services) resolveModal() tea.Cmd {
 	case confirm.Confirmed:
 		verb, name := s.modalVerb, s.modalUnit
 		s.modalOpen = false
-		_ = actions.Record(verb.Action(), name, "confirmed", "")
+		_ = s.recordAudit(verb.Action(), name, "confirmed", "")
 		return s.runUnit(verb, name)
 	case confirm.Denied:
 		verb, name := s.modalVerb, s.modalUnit
 		s.modalOpen = false
 		s.status = "canceled"
-		if err := actions.Record(verb.Action(), name, "denied", ""); err != nil {
+		if err := s.recordAudit(verb.Action(), name, "denied", ""); err != nil {
 			s.status = fmt.Sprintf("canceled, audit log write failed: %v", err)
 		}
 	}
