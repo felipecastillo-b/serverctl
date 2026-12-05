@@ -4,9 +4,10 @@
 #
 #   vhs docs/demo.tape
 #
-# The app is recorded against docs/demo-config.yaml so the theme and cadences
-# do not depend on the recording host's user config. The data is live: the
-# dashboard shows the recording machine's CPU, memory, kernel and sensors.
+# The app is recorded in deterministic --demo mode against
+# docs/demo-config.yaml, so the theme, cadences and data do not depend on the
+# recording host. The demo fixtures contain no live system data; demo actions
+# are simulated and never touch the system or the audit log.
 #
 # Requires vhs (https://github.com/charmbracelet/vhs), which needs ttyd and
 # ffmpeg on PATH.
@@ -26,29 +27,27 @@ Set Theme { "name": "serverctl", "black": "#0f172a", "red": "#f87171", "green": 
 
 # Launch hidden: the shell prompt is not part of the demo.
 Hide
-Type "USER=demo ./bin/serverctl -config docs/demo-config.yaml"
+Type "./bin/serverctl --demo -config docs/demo-config.yaml"
 Enter
 Sleep 3s
 Show
 
-# Dashboard.
+# Dashboard: the second refresh round makes CPU usage measured.
 Sleep 1.5s
 Screenshot docs/assets/dashboard.png
 
-# Processes, filtered to root-owned processes so the screenshot does not
-# expose the recording user's account name.
+# Processes: wait for the second collection round so CPU percentages are
+# populated, then capture the unfiltered demo table.
 Tab
-Sleep 2s
-Type "/root"
-Sleep 1s
+Sleep 3s
 Screenshot docs/assets/processes.png
 Escape
 
-# Services takes a few seconds on the first D-Bus query; wait hidden so the
-# "collecting..." state does not dominate the GIF.
+# Services: demo data is immediate, so the first systemd D-Bus wait the live
+# tape needed is gone.
 Hide
 Tab
-Sleep 10s
+Sleep 1s
 Show
 Sleep 1s
 Screenshot docs/assets/services.png
@@ -58,7 +57,7 @@ Hide
 Ctrl+P
 Type "stor"
 Enter
-Sleep 2s
+Sleep 1s
 Show
 Sleep 1s
 Screenshot docs/assets/storage.png
@@ -70,7 +69,7 @@ Sleep 500ms
 Type "net"
 Sleep 500ms
 Enter
-# The live network round can lag on a loaded host; give it time before the still.
+# The demo interface counters need a second round for the rate columns.
 Sleep 4s
 Screenshot docs/assets/network.png
 
