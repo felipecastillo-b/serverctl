@@ -78,6 +78,9 @@ type Model struct {
 	// it at actions.Record; demo mode injects a no-op so simulated
 	// actions never create an audit log.
 	audit screens.AuditRecorder
+	// copier writes pushed detail screens to the clipboard; production
+	// uses OSC52, tests inject a recorder.
+	copier screens.Copier
 	// demo marks the shell as the deterministic --demo mode. It only
 	// affects the header marker; data isolation lives in the sources.
 	demo bool
@@ -171,6 +174,9 @@ func NewWithOptions(cfg config.Config, opts Options) Model {
 		audit = actions.Record
 	}
 	src.Audit = audit
+	if src.Copy == nil {
+		src.Copy = screens.DefaultCopier
+	}
 	if src.Now == nil {
 		src.Now = time.Now
 	}
@@ -209,6 +215,7 @@ func NewWithOptions(cfg config.Config, opts Options) Model {
 
 		identity: opts.Identity,
 		audit:    audit,
+		copier:   src.Copy,
 		demo:     opts.Demo,
 	}
 }
@@ -271,8 +278,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(cmd, m.tick())
 	case screens.OpenDetailMsg:
 		// A screen pushes a static detail; the app owns the stack, so
-		// the pushed screen's Init is the only command to return.
-		m.stack = append(m.stack, screens.NewDetail(msg.Title, msg.Lines))
+		// the pushed screen's Init is the only command to return. The
+		// detail inherits the shell's copier so tests and demo never
+		// touch the real clipboard.
+		m.stack = append(m.stack, screens.NewDetailWithCopier(msg.Title, msg.Lines, m.copier))
 		return m, m.topScreen().Init()
 	case screens.JumpMsg:
 		// The dashboard's attention rows ask the shell to activate the

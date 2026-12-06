@@ -66,6 +66,10 @@ type Sources struct {
 	// actions.Record in All.
 	Audit AuditRecorder
 
+	// Copy writes plain text to the clipboard. Nil falls back to the
+	// OSC52 default in All and in the app root.
+	Copy Copier
+
 	// Now is the clock shared by the demo-sensitive screens (dashboard
 	// attention recency and container uptime). Nil falls back to
 	// time.Now in All.
@@ -91,6 +95,7 @@ func SourcesFromSystem(sys collectors.System) Sources {
 		Signal:     actor,
 		Units:      actor,
 		Audit:      actions.Record,
+		Copy:       DefaultCopier,
 		Now:        time.Now,
 	}
 }
