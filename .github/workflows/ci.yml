@@ -98,6 +98,63 @@ jobs:
       - name: Test install.sh against a fake release
         run: sh scripts/test-install.sh
 
+  packages:
+    name: Packages
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # GoReleaser reads tags and commits for the changelog.
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        # The release builds are cgo; the arm64 build is a cross-cgo build.
+        run: sudo apt-get update && sudo apt-get install -y libsystemd-dev gcc-aarch64-linux-gnu
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build snapshot packages
+        # Snapshot mode builds the .deb/.rpm files into dist/ without
+        # publishing anything.
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          args: release --snapshot --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install the .deb on Debian
+        run: |
+          set -eu
+          deb=$(ls dist/*_amd64.deb)
+          docker run --rm -v "$PWD/$deb:/serverctl.deb:ro" debian:stable \
+            sh -c 'apt-get update -qq && apt-get install -y -qq /serverctl.deb >/dev/null && serverctl --version'
+
+      - name: Install the .deb on Ubuntu 22.04
+        run: |
+          set -eu
+          deb=$(ls dist/*_amd64.deb)
+          docker run --rm -v "$PWD/$deb:/serverctl.deb:ro" ubuntu:22.04 \
+            sh -c 'apt-get update -qq && apt-get install -y -qq /serverctl.deb >/dev/null && serverctl --version'
+
+      - name: Install the .rpm on Fedora
+        run: |
+          set -eu
+          rpm=$(ls dist/*.x86_64.rpm)
+          docker run --rm -v "$PWD/$rpm:/serverctl.rpm:ro" fedora:latest \
+            sh -c 'dnf install -y -q /serverctl.rpm >/dev/null && serverctl --version'
+
+      - name: Run the tarball on Arch
+        run: |
+          set -eu
+          tarball=$(ls dist/serverctl_*_linux_amd64.tar.gz)
+          docker run --rm -v "$PWD/$tarball:/serverctl.tar.gz:ro" archlinux:latest \
+            sh -c 'pacman -Sy --noconfirm --needed tar >/dev/null && tar -xzf /serverctl.tar.gz -C /tmp && /tmp/serverctl --version'
+
   lint:
     name: Lint
     runs-on: ubuntu-24.04

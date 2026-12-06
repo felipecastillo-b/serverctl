@@ -44,6 +44,35 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
+# Native packages are attached to the same GitHub release. The binary resolves
+# libsystemd with dlopen at runtime, so the package dependency is a functional
+# requirement for the journal screen, not an ELF link. Architecture names are
+# mapped per format (deb: amd64/arm64, rpm: x86_64/aarch64).
+nfpms:
+  - id: serverctl-packages
+    package_name: serverctl
+    vendor: Felipe Castillo
+    homepage: https://github.com/felipecastillo-b/serverctl
+    maintainer: Felipe Castillo <felipecastillo.snk@gmail.com>
+    description: |-
+      Local-first, single-binary TUI for Linux server administration and monitoring over SSH.
+    license: MIT
+    formats:
+      - deb
+      - rpm
+    bindir: /usr/bin
+    file_name_template: "{{ .ConventionalFileName }}"
+    section: admin
+    priority: optional
+    dependencies:
+      - libc6 (>= 2.34)
+      - libsystemd0
+    overrides:
+      rpm:
+        dependencies:
+          - glibc >= 2.34
+          - systemd-libs
+
 changelog:
   sort: asc
   filters:

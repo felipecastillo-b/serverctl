@@ -33,6 +33,8 @@ jobs:
           cache: true
 
       - name: Run Goreleaser
+        # The nfpms block in .goreleaser.yaml builds the .deb/.rpm packages and
+        # uploads them with the release; no extra packaging step is needed.
         uses: goreleaser/goreleaser-action@v7
         with:
           args: release --clean
