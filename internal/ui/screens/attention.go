@@ -13,7 +13,7 @@ import (
 	"github.com/felipecastillo-b/serverctl/internal/core"
 )
 
-// The attention panel's policy of ROADMAP P3 and ARCHITECTURE.md §3/§5.
+// The attention panel's policy and ARCHITECTURE.md §3/§5.
 const (
 	// defaultAttentionInterval is the panel's slow cadence, matching the
 	// storage and SSH attempt chains. The config `intervals.attention`
