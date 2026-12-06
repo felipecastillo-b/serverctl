@@ -12,8 +12,8 @@ One SSH session, one binary: dashboard, processes, services and journal, storage
 network, packages, sessions and containers. Read-only by default, with every
 mutation whitelisted, confirmed, polkit-gated and audited.
 
-**Status:** [v0.17.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.17.0)
-(2026-12-05) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
+**Status:** [v0.18.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.18.0)
+(2026-12-06) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
 [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 
 ## Why serverctl?

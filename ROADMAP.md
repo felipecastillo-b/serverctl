@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.17.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.17.0) (2026-12-05).**
+**Current release: [v0.18.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.18.0) (2026-12-06).**
 Milestones M0–M8 shipped in v0.1.0; v0.2.0 fixed hardware sensor detection and
 added usefulness ordering; v0.2.1 delivered the M9 hardening batch; v0.3.0
 delivered M10 portability; v0.4.0 delivered M11 containers; v0.5.0 shipped the
@@ -39,11 +39,13 @@ dependency bump merged after v0.14.3 riding along; v0.16.0 is the theme
 release: dark, light, dracula, nord and gruvbox palettes, selectable from the
 config file or switched at runtime from the command palette; v0.17.0 is the
 demo release: deterministic `--demo` fixtures, safe simulated actions,
-source-decoupled Dashboard/Processes goldens, and reproducible VHS assets.
-This document covers what is delivered, how work flows, the live bug queue,
-and the milestones ahead.
-P6 is the active queue; P6.2 shipped in v0.17.0 and P6.3 remains. Individual
-slices can still be pruned or refined.
+source-decoupled Dashboard/Processes goldens, and reproducible VHS assets;
+v0.18.0 is the copy release: `y` copies a rendered detail or the selected log
+entry through OSC52, with injected copy support and transient feedback. This
+document covers what is delivered, how work flows, the live bug queue, and the
+milestones ahead.
+P6 is complete: its planned slices shipped through v0.18.0. New polish items
+would start a fresh queue.
 
 ## 1. How we work
 
@@ -94,6 +96,7 @@ queue is GitHub issues.
 | P5 — Repository and CI trust | Security policy and private reporting, Dependabot updates, race detector in CI, coverage artifact, weekly vulnerability scan | v0.14.3 |
 | P6.1 — Theme presets | Built-in dracula/nord/gruvbox palettes, config enum, runtime command-palette switching, contrast tests | v0.16.0 |
 | P6.2 — Demo fixtures + VHS | Deterministic `--demo` data and fake ports, Dashboard/Processes source decoupling, simulated actions with no system/audit access, demo goldens, demo-backed README assets | v0.17.0 |
+| P6.3 — Copy/export | Copy rendered details and selected log entries with `y` over OSC52, injected copier, transient feedback, terminal/tmux caveat | v0.18.0 |
 
 Post-release work: **v0.2.0** — sensors were undetected on all real hardware
 (sysfs symlink walk bug) and now render ordered by usefulness
@@ -212,6 +215,12 @@ deterministic data ([#124](https://github.com/felipecastillo-b/serverctl/issues/
 [#126](https://github.com/felipecastillo-b/serverctl/pull/126),
 [#127](https://github.com/felipecastillo-b/serverctl/issues/127),
 [#128](https://github.com/felipecastillo-b/serverctl/pull/128)).
+**v0.18.0** — P6.3 copy/export: `y` copies a rendered detail or the selected
+log entry through `termenv`/OSC52, with an injected copier for tests and demo
+mode, a transient `copied` note, a configurable Logs copy action, and the
+terminal/tmux caveat documented
+([#130](https://github.com/felipecastillo-b/serverctl/issues/130),
+[#131](https://github.com/felipecastillo-b/serverctl/pull/131)).
 
 ### Released versions
 
@@ -239,6 +248,7 @@ deterministic data ([#124](https://github.com/felipecastillo-b/serverctl/issues/
 | [`v0.15.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.15.0) | 2026-12-03 | Users table: attempts verdicts render correctly on color terminals, one-row wheel scrolling; Go dependency bump |
 | [`v0.16.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.16.0) | 2026-12-04 | Theme presets: dracula, nord and gruvbox palettes, runtime command-palette switching |
 | [`v0.17.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.17.0) | 2026-12-05 | P6.2 demo mode: deterministic `--demo` fixtures, simulated actions, demo goldens, reproducible README assets |
+| [`v0.18.0`](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.18.0) | 2026-12-06 | P6.3 copy/export: `y` copies details and selected log entries via OSC52, transient feedback, terminal/tmux caveat |
 
 ### Shipped modules
 
@@ -252,7 +262,8 @@ counting adapts to pacman, dpkg and rpm hosts; sessions prefer logind with a
 utmp fallback; SSH attempts read the journal with auth-log and wtmp fallbacks;
 containers read the local Docker-compatible daemon, rootless sockets first. A
 deterministic `--demo` mode renders curated fixtures with simulated actions,
-so the README assets and safe exploration never need a live host.
+so the README assets and safe exploration never need a live host. Details and
+the selected log entry copy with `y` over OSC52.
 
 ## 3. Known limitations
 
@@ -344,10 +355,10 @@ updates the named document before code. AUR publication remains blocked
       published as a workflow artifact (PR #116). Issue and PR templates stay
       deferred until the first external contributor; coverage gates and
       Codecov were rejected on purpose.
-- [ ] **P6 — Optional polish** (active queue; slice order fixed
-      2026-12-04). Each slice becomes a GitHub Issue before implementation.
-      AUR publication stays blocked until registrations reopen (§3) and is
-      not part of this queue.
+- [x] **P6 — Optional polish** (planned slices shipped through v0.18.0;
+      slice order fixed 2026-12-04). Each slice became a GitHub Issue before
+      implementation. AUR publication stays blocked until registrations
+      reopen (§3) and was not part of this queue.
   - [x] **P6.1 — Theme presets** (UI/config): add built-in palettes beyond
         `dark` and `light`, extend the config enum and the
         README/ARCHITECTURE theme docs, and generalize the palette contrast
@@ -376,12 +387,14 @@ updates the named document before code. AUR publication remains blocked
           `docs/README.md`. Shipped in v0.17.0
           ([#127](https://github.com/felipecastillo-b/serverctl/issues/127),
           [#128](https://github.com/felipecastillo-b/serverctl/pull/128)).
-  - [ ] **P6.3 — Copy/export** (UI): copy the rendered detail or the
+  - [x] **P6.3 — Copy/export** (UI): copy the rendered detail or the
         selected log entry. Use OSC52 through the existing `termenv.Copy`
         (no new dependency), inject the copier for tests, add transient
         "copied" feedback, and document the terminal/tmux support caveat.
         A file export is a follow-up only if OSC52 proves insufficient in
-        practice. One PR-sized slice.
+        practice. One PR-sized slice. Shipped in v0.18.0
+        ([#130](https://github.com/felipecastillo-b/serverctl/issues/130),
+        [#131](https://github.com/felipecastillo-b/serverctl/pull/131)).
 
 ### Engineering quality (threaded through milestones)
 
