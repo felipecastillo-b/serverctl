@@ -68,7 +68,8 @@ sh install.sh
 
 It verifies the release asset against `checksums.txt`, which catches a corrupted
 download but does not prove who published the release. The manual download is
-the equivalent path without piping a script into a shell.
+the equivalent path without piping a script into a shell. Full options, package
+upgrades and uninstall are in [docs/installation.md](docs/installation.md).
 
 The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 
@@ -216,6 +217,7 @@ Then add your user to the group: `usermod -aG serverctl $USER`.
 | [ROADMAP.md](ROADMAP.md) | Delivered milestones, release policy, known limitations and proposed roadmap |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow, commit conventions, quality and security gates |
 | [SECURITY.md](SECURITY.md) | Supported versions and the private vulnerability reporting channel |
+| [docs/installation.md](docs/installation.md) | Installer options, manual downloads, packages, updates and uninstall |
 | [docs/](docs/README.md) | Screenshot and demo assets, and how to regenerate them |
 
 ## Development
