@@ -1,9 +1,9 @@
 # serverctl Roadmap
 
-**Current release: [v0.18.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.18.0) (2026-12-06).**
+**Current release: [v0.19.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.19.0) (2026-12-06).**
 
 serverctl is a local-first, single-binary TUI for Linux server administration
-and monitoring over SSH. Every milestone through v0.18.0 is shipped; per-release
+and monitoring over SSH. Every milestone through v0.19.0 is shipped; per-release
 details live in [GitHub Releases](https://github.com/felipecastillo-b/serverctl/releases).
 This document stays forward-looking: the active queue is **A — adoption and
 first users**, followed by **B — product depth** and **C — quality and
@@ -39,17 +39,18 @@ queue is GitHub issues.
 
 ## 2. Current state
 
-**v0.18.0** ships the full single-host surface: Dashboard, Processes, Services,
+**v0.19.0** ships the full single-host surface: Dashboard, Processes, Services,
 Logs, Storage, Network, Packages, Users and Containers, under a command palette,
 five themes, a screen stack with detail views, keyboard/mouse parity, guarded
 actions with confirmation and audit, deterministic `--demo` data, and OSC52
 copy.
 
-Packaging is still early: prebuilt amd64/arm64 tarballs and checksums on GitHub
-Releases; there are no distro packages yet, and AUR publication is blocked (§3).
-The engineering baseline is green: build, vet, lint, tests, race detector and
-coverage run in CI, and the suite is at 87.6% statement coverage. Per-release
-history lives in GitHub Releases, not here.
+Distribution now starts with a checksum-verifying one-line installer, and every
+release carries amd64/arm64 `.deb` and `.rpm` assets alongside the tarballs and
+checksums. Packages are release assets, not apt/dnf repositories; AUR
+publication remains blocked (§3). The engineering baseline is green: build, vet,
+lint, tests, race detector and coverage run in CI, and the suite is at 87.6%
+statement coverage. Per-release history lives in GitHub Releases, not here.
 
 ## 3. Known limitations
 
@@ -77,49 +78,21 @@ issue labeled `bug`.
 
 ## 4. Next queue: A — Adoption and first users
 
-A is the only active queue. Order matters: A1–A5 are launch blockers; A6 runs
-in parallel from day one; A7–A8 are post-launch polish unless there is spare
-capacity before launch. Each item becomes a GitHub Issue before implementation.
+A is the only active queue. A1 shipped in v0.19.0. A2–A5 are launch blockers;
+A6 runs in parallel from day one; A7–A8 are post-launch polish unless there is
+spare capacity before launch. Each item becomes a GitHub Issue before
+implementation.
 
-**Start order:** A1 → A2 → A3 → A4 → A5, with A6 in parallel. A7 and A8 follow
-the first user feedback.
+**Start order:** A2 → A3 → A4 → A5, with A6 in parallel. A7 and A8 follow the
+first user feedback.
 
-**Tracking issues:** A1 [#133](https://github.com/felipecastillo-b/serverctl/issues/133),
-A2 [#134](https://github.com/felipecastillo-b/serverctl/issues/134),
+**Tracking issues:** A2 [#134](https://github.com/felipecastillo-b/serverctl/issues/134),
 A3 [#135](https://github.com/felipecastillo-b/serverctl/issues/135),
 A4 [#136](https://github.com/felipecastillo-b/serverctl/issues/136),
 A5 [#137](https://github.com/felipecastillo-b/serverctl/issues/137),
 A6 [#138](https://github.com/felipecastillo-b/serverctl/issues/138),
 A7 [#139](https://github.com/felipecastillo-b/serverctl/issues/139),
 A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140).
-
-### A1 — One-line install and native packages (start here)
-
-**Type:** distribution · **Impact:** critical · **Effort:** M
-
-Today the only install paths are a prebuilt tarball or a source build with Go
-and the systemd headers. That is the largest drop-off between “interesting” and
-“running”. Make the first install a single command and put the binary in the
-package managers users already have.
-
-Scope:
-
-- `install.sh`: checksum verification, `--dir`, `--version`, no sudo by default,
-  a clear `curl | sh` caveat, a documented manual-download alternative, and
-  explicit failures for musl, glibc < 2.34 and unsupported OS/arch.
-- Build and attach `.deb` and `.rpm` packages (amd64/arm64) to GitHub Releases
-  with GoReleaser nfpm; verify them on current Debian/Ubuntu and Fedora.
-- Exercise `install.sh` and the tarball path in CI; cover the fresh-VPS and Arch
-  checks in the release checklist.
-- Update the README install matrix and the release workflow.
-
-Deliberately out of A1 (solo-maintainer slice): AUR publication stays blocked and
-the PKGBUILD stays parked; Nix flake, Homebrew tap and Fedora COPR are deferred;
-GPG signing, apt/dnf repositories and auto-updates are C3 supply-chain work.
-
-Done when: a fresh VPS installs with one documented command; every published
-method is exercised in CI or a release checklist; the install matrix matches
-reality.
 
 ### A2 — `serverctl doctor`
 
