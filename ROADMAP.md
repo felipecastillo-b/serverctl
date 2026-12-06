@@ -73,6 +73,7 @@ issue labeled `bug`.
 | Keybindings | Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in; `screen_keys` covers action bindings only | by design |
 | Delivery | AUR publication blocked: registrations are disabled on the site; the parked PKGBUILD is a placeholder and must be refreshed before publication | blocked |
 | Delivery | Released binaries are dynamically linked and require glibc 2.34+; the static/musl proposal was cancelled and the floor is accepted | by design |
+| Delivery | `.deb`/`.rpm` are unsigned release assets, not apt/dnf repositories; there are no automatic updates and no GPG signatures yet | by design |
 
 ## 4. Next queue: A — Adoption and first users
 
@@ -321,7 +322,8 @@ needs it. It is listed here so it is not forgotten.
    `go test ./...`).
 3. `git tag -a vX.Y.Z -m "serverctl vX.Y.Z — summary"` and
    `git push origin vX.Y.Z`.
-4. `release.yml` builds amd64/arm64 and publishes the GitHub release
-   automatically.
-5. Post-release: update README status; refresh the parked PKGBUILD metadata and
-   publish native packages once A1 lands.
+4. `release.yml` builds amd64/arm64, attaches the `.deb`/`.rpm` assets and
+   publishes the GitHub release automatically.
+5. Post-release: update README status and verify the published assets on a fresh
+   VPS and on Arch (`install.sh`, `.deb`/`.rpm` install, `serverctl --version`).
+   The parked PKGBUILD stays frozen until AUR registrations reopen.
