@@ -41,6 +41,8 @@ no multi-host view; see [Out of scope](ROADMAP.md#5-out-of-scope).
 - **Linux with systemd.** The services and journal screens read systemd over
   D-Bus and sdjournal. Arch Linux is the verified platform today; the dpkg and
   rpm package-count adapters are fixture-tested.
+- **glibc 2.34+.** Released binaries are dynamically linked. musl/Alpine is not
+  supported.
 - **Containers are optional.** The module reads a local Docker or Podman socket
   when one exists; no container daemon is required for the rest of the app.
 - **Go 1.24+ and the systemd headers** only if you build from source.
@@ -49,9 +51,22 @@ no multi-host view; see [Out of scope](ROADMAP.md#5-out-of-scope).
 
 | Method | How | Notes |
 |--------|-----|-------|
-| **Prebuilt binary** (recommended) | Download `serverctl_<version>_linux_amd64.tar.gz` or `serverctl_<version>_linux_arm64.tar.gz` from [Releases](https://github.com/felipecastillo-b/serverctl/releases), unpack it, and put `serverctl` on your `PATH` | Linux amd64/arm64. Released binaries need glibc 2.34+; build from source on older hosts. |
+| **One-line installer** (recommended) | `curl -fsSL https://raw.githubusercontent.com/felipecastillo-b/serverctl/main/install.sh \| sh` | Installs the latest release into `~/.local/bin` after verifying the release checksum; it never uses sudo. `--dir DIR` changes the target and `--version vX.Y.Z` pins a release. |
+| **Manual download** | Download `serverctl_<version>_linux_amd64.tar.gz` or `..._arm64.tar.gz` and `checksums.txt` from [Releases](https://github.com/felipecastillo-b/serverctl/releases), run `sha256sum -c checksums.txt`, unpack, and put `serverctl` on your `PATH` | Linux amd64/arm64; glibc 2.34+. |
 | **From source** | `git clone https://github.com/felipecastillo-b/serverctl.git && cd serverctl && make build` | Go 1.24+ and the systemd headers: `systemd-libs` on Arch, `libsystemd-dev` on Debian/Ubuntu. |
-| **AUR** | — | Not published: AUR registrations are disabled; the PKGBUILD is parked in `packaging/aur/`. |
+| **Arch Linux** | Use the one-line installer or the manual tarball | The AUR package is not published: registrations are disabled and the PKGBUILD is parked in `packaging/aur/`; `makepkg` is not a supported path. |
+
+The one-line installer is a shell script; review it first if you prefer:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/felipecastillo-b/serverctl/main/install.sh
+less install.sh
+sh install.sh
+```
+
+It verifies the release asset against `checksums.txt`, which catches a corrupted
+download but does not prove who published the release. The manual download is
+the equivalent path without piping a script into a shell.
 
 The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 
