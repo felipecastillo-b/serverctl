@@ -82,6 +82,22 @@ jobs:
         # timing does not turn the suite flaky.
         run: go test -race ./...
 
+  installer:
+    name: Installer
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck install.sh scripts/test-install.sh
+
+      - name: Test install.sh against a fake release
+        run: sh scripts/test-install.sh
+
   lint:
     name: Lint
     runs-on: ubuntu-24.04

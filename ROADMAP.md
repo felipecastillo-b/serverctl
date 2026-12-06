@@ -103,14 +103,18 @@ package managers users already have.
 
 Scope:
 
-- `install.sh`: checksum verification, `--dir`, no sudo by default, a clear
-  `curl | sh` caveat, and a documented manual-download alternative.
-- Attach `.deb` and `.rpm` packages to GitHub Releases; test on current
-  Debian/Ubuntu, Fedora and Arch.
-- Nix flake and a Homebrew tap (Linuxbrew); Fedora COPR if time allows.
-- Keep the AUR PKGBUILD parked; document `makepkg -si` for Arch until AUR
-  registrations reopen (§3).
+- `install.sh`: checksum verification, `--dir`, `--version`, no sudo by default,
+  a clear `curl | sh` caveat, a documented manual-download alternative, and
+  explicit failures for musl, glibc < 2.34 and unsupported OS/arch.
+- Build and attach `.deb` and `.rpm` packages (amd64/arm64) to GitHub Releases
+  with GoReleaser nfpm; verify them on current Debian/Ubuntu and Fedora.
+- Exercise `install.sh` and the tarball path in CI; cover the fresh-VPS and Arch
+  checks in the release checklist.
 - Update the README install matrix and the release workflow.
+
+Deliberately out of A1 (solo-maintainer slice): AUR publication stays blocked and
+the PKGBUILD stays parked; Nix flake, Homebrew tap and Fedora COPR are deferred;
+GPG signing, apt/dnf repositories and auto-updates are C3 supply-chain work.
 
 Done when: a fresh VPS installs with one documented command; every published
 method is exercised in CI or a release checklist; the install matrix matches
