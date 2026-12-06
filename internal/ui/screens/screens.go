@@ -245,6 +245,9 @@ func All(th theme.Theme, src Sources, cad Cadences,
 	if src.Audit == nil {
 		src.Audit = actions.Record
 	}
+	if src.Copy == nil {
+		src.Copy = DefaultCopier
+	}
 	if src.Now == nil {
 		src.Now = time.Now
 	}
@@ -267,7 +270,9 @@ func All(th theme.Theme, src Sources, cad Cadences,
 			out[i] = services
 		case Logs:
 			// src.Journal is collectors.System over sdjournal (m4c).
-			out[i] = NewLogs(src.Journal, th, cad.Logs, screenKeys["logs"])
+			logs := newLogs(src.Journal, th, cad.Logs, screenKeys["logs"])
+			logs.setCopier(src.Copy)
+			out[i] = logs
 		case Storage:
 			// src.Storage is collectors.System over /proc/mounts,
 			// statfs and /proc/diskstats (m5a).

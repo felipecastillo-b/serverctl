@@ -55,7 +55,7 @@ type entriesMsg struct {
 
 // logsKeys holds the configurable actions of the logs screen.
 type logsKeys struct {
-	Filter, Follow, Enter key.Binding
+	Filter, Follow, Enter, Copy key.Binding
 }
 
 // defaultLogsKeys returns the built-in logs bindings.
@@ -64,6 +64,7 @@ func defaultLogsKeys() logsKeys {
 		Filter: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
 		Follow: key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "follow")),
 		Enter:  key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "open entry")),
+		Copy:   key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy entry")),
 	}
 }
 
@@ -74,6 +75,7 @@ func (k *logsKeys) slots() map[string]*key.Binding {
 		"filter": &k.Filter,
 		"follow": &k.Follow,
 		"enter":  &k.Enter,
+		"copy":   &k.Copy,
 	}
 }
 
@@ -113,6 +115,7 @@ func (k *logsKeys) hints() []key.Binding {
 		key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "page")),
 		key.NewBinding(key.WithKeys("home", "end"), key.WithHelp("home/end", "first/last")),
 		k.Enter,
+		k.Copy,
 	}
 }
 
@@ -169,6 +172,13 @@ type logs struct {
 
 	cursor string // newest consumed journal cursor, "" until one lands
 
+	// copier writes one selected entry to the clipboard; tests inject a
+	// recorder. copyStatus is the transient "copied" note and copySeq
+	// keeps an older timer from clearing a newer note.
+	copier     Copier
+	copyStatus string
+	copySeq    int
+
 	loaded     bool
 	collectErr error
 }
@@ -211,11 +221,20 @@ func newLogs(reader core.JournalReader, th theme.Theme, interval time.Duration,
 		vp:        vp,
 		filter:    filter,
 		keys:      keys,
+		copier:    DefaultCopier,
 		lastWidth: -1,
 		// A log tail starts at the bottom and stays there until the
 		// user scrolls away.
 		follow:   true,
 		interval: interval,
+	}
+}
+
+// setCopier replaces the clipboard writer; All uses it to install the
+// injected copier.
+func (s *logs) setCopier(copier Copier) {
+	if copier != nil {
+		s.copier = copier
 	}
 }
 
@@ -284,6 +303,10 @@ func (s *logs) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	switch msg := msg.(type) {
 	case logsTickMsg:
 		return s, tea.Batch(s.followUp(), s.tick())
+	case copyClearMsg:
+		if msg.seq == s.copySeq {
+			s.copyStatus = ""
+		}
 	case entriesMsg:
 		if msg.err != nil {
 			s.collectErr = msg.err
@@ -359,6 +382,8 @@ func (s *logs) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		return s, nil, true
 	case key.Matches(msg, s.keys.Enter):
 		return s, s.openSelected(), true
+	case key.Matches(msg, s.keys.Copy):
+		return s, s.copySelected(), true
 	}
 
 	// Only the navigation keys the screen actually consumes are
@@ -487,6 +512,21 @@ func (s *logs) openSelected() tea.Cmd {
 		return nil
 	}
 	return s.entryDetail(s.view[s.selected])
+}
+
+// copySelected writes the selected entry's plain rendered line to the
+// injected clipboard and arms the transient note. An empty view is a no-op:
+// there is nothing to copy and no feedback to show.
+func (s *logs) copySelected() tea.Cmd {
+	if s.selected < 0 || s.selected >= len(s.plain) {
+		return nil
+	}
+	if s.copier != nil {
+		s.copier(s.plain[s.selected])
+	}
+	s.copySeq++
+	s.copyStatus = "copied"
+	return copyFeedbackCmd(s.copySeq)
 }
 
 // entryDetail emits the static detail for one entry. The message keeps its
@@ -772,6 +812,9 @@ func (s *logs) statusLine(muted, danger lipgloss.Style) string {
 		if len(s.view) == 0 {
 			parts = append(parts, fmt.Sprintf("no entries match %q", q))
 		}
+	}
+	if s.copyStatus != "" {
+		parts = append(parts, s.copyStatus)
 	}
 	if len(s.entries) == 0 {
 		parts = append(parts, "no entries — system-wide journal needs systemd-journal group membership")

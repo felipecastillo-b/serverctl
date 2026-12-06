@@ -882,7 +882,7 @@ func mousePress(button tea.MouseButton, x, y int) tea.MouseMsg {
 
 func TestLogsHints(t *testing.T) {
 	s := newLogsScreen(t, &fakeJournal{tail: logFixture, tailCursor: "c3"})
-	want := []string{"filter", "follow", "select", "page", "first/last", "open entry"}
+	want := []string{"filter", "follow", "select", "page", "first/last", "open entry", "copy entry"}
 	for _, b := range s.Hints() {
 		if !slices.Contains(want, b.Help().Desc) {
 			t.Errorf("unexpected hint %q", b.Help().Desc)

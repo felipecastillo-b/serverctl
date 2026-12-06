@@ -25,19 +25,42 @@ type Detail struct {
 	lastWidth int
 	height    int
 	offset    int
+
+	// copier writes the rendered detail to the clipboard; tests inject a
+	// recorder. copyStatus is the transient "copied" note and copySeq
+	// keeps an older timer from clearing a newer note.
+	copier     Copier
+	copyStatus string
+	copySeq    int
 }
 
 // NewDetail builds a static detail screen from the title shown in the
 // header and the plain-text body lines.
 func NewDetail(title string, lines []string) *Detail {
-	return &Detail{title: title, lines: lines, lastWidth: -1}
+	return NewDetailWithCopier(title, lines, DefaultCopier)
+}
+
+// NewDetailWithCopier is NewDetail with an injected clipboard writer; the
+// app passes the source bundle's copier so tests and demo mode never touch
+// the real clipboard.
+func NewDetailWithCopier(title string, lines []string, copier Copier) *Detail {
+	if copier == nil {
+		copier = DefaultCopier
+	}
+	return &Detail{title: title, lines: lines, copier: copier, lastWidth: -1}
 }
 
 // Init returns no command: details render data handed in at construction.
 func (d *Detail) Init() tea.Cmd { return nil }
 
-// Update ignores every message: a detail holds no state of its own.
-func (d *Detail) Update(tea.Msg) (Screen, tea.Cmd) { return d, nil }
+// Update handles only the transient copy note: a detail otherwise holds no
+// state of its own.
+func (d *Detail) Update(msg tea.Msg) (Screen, tea.Cmd) {
+	if clear, ok := msg.(copyClearMsg); ok && clear.seq == d.copySeq {
+		d.copyStatus = ""
+	}
+	return d, nil
+}
 
 // UpdateKey handles the built-in scroll keys and leaves every other key to
 // the shell: esc still pops the detail, q quits, ? opens help and tab cycles
@@ -62,10 +85,27 @@ func (d *Detail) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 	case "end":
 		d.offset = len(d.wrapped)
 		d.clampOffset()
+	case "y":
+		return d, d.copyRendered(), true
 	default:
 		return d, nil, false
 	}
 	return d, nil, true
+}
+
+// copyRendered writes the detail's plain text (title plus body lines) to the
+// injected clipboard and arms the transient note.
+func (d *Detail) copyRendered() tea.Cmd {
+	text := strings.Join(d.lines, "\n")
+	if d.title != "" {
+		text = d.title + "\n\n" + text
+	}
+	if d.copier != nil {
+		d.copier(text)
+	}
+	d.copySeq++
+	d.copyStatus = "copied"
+	return copyFeedbackCmd(d.copySeq)
 }
 
 // UpdateMouse scrolls one row per wheel notch inside the detail pane. Events
@@ -149,12 +189,12 @@ func (d *Detail) View(width, height int) string {
 		return ""
 	}
 
-	overflow := len(d.wrapped) > height
 	body := height
-	showStatus := overflow && height > 1
+	showStatus := (len(d.wrapped) > height || d.copyStatus != "") && height > 1
 	if showStatus {
 		body = height - 1
 	}
+	overflow := len(d.wrapped) > body
 	d.height = body
 	d.clampOffset()
 	end := min(d.offset+body, len(d.wrapped))
@@ -162,10 +202,25 @@ func (d *Detail) View(width, height int) string {
 	out := make([]string, 0, body+1)
 	out = append(out, d.wrapped[d.offset:end]...)
 	if showStatus {
-		status := fmt.Sprintf("lines %d-%d of %d · ↑/↓ scroll", d.offset+1, end, len(d.wrapped))
-		out = append(out, ansi.Truncate(status, width, "…"))
+		out = append(out, ansi.Truncate(d.statusLine(overflow, end), width, "…"))
 	}
 	return strings.Join(out, "\n")
+}
+
+// statusLine composes the scroll window and/or the transient copy note. The
+// scroll text stays identical to the pre-copy render when no note is active.
+func (d *Detail) statusLine(overflow bool, end int) string {
+	parts := make([]string, 0, 3)
+	if overflow {
+		parts = append(parts, fmt.Sprintf("lines %d-%d of %d", d.offset+1, end, len(d.wrapped)))
+	}
+	if d.copyStatus != "" {
+		parts = append(parts, d.copyStatus)
+	}
+	if overflow {
+		parts = append(parts, "↑/↓ scroll")
+	}
+	return strings.Join(parts, " · ")
 }
 
 // Title returns the detail title shown in the header.
@@ -179,6 +234,7 @@ func (d *Detail) Hints() []key.Binding {
 		key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "page")),
 		key.NewBinding(key.WithKeys("ctrl+u", "ctrl+d"), key.WithHelp("ctrl+u/d", "half page")),
 		key.NewBinding(key.WithKeys("home", "end"), key.WithHelp("home/end", "first/last")),
+		key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy")),
 	}
 }
 
