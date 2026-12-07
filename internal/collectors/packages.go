@@ -114,6 +114,21 @@ func (s System) packageManager() (string, error) {
 	return "", fmt.Errorf("no supported package manager found (pacman, dpkg, rpm)")
 }
 
+// PackageManager returns the supported package manager detected under the
+// root prefix: pacman, dpkg or rpm. It exposes the cheap detection half of
+// Count so the doctor command can report the manager without walking the
+// package database or running a query.
+func (s System) PackageManager() (string, error) {
+	return s.packageManager()
+}
+
+// DistroID returns the distro ID from <root>/etc/os-release, falling back to
+// ID_LIKE's first token, or "" when the file is unreadable. It is the same
+// value Count stamps on its result.
+func (s System) DistroID() string {
+	return s.distroID()
+}
+
 // pacmanInstalledCount counts installed packages: the local database
 // walk first, the `pacman -Qq` fallback only when that directory is
 // absent or unreadable (ARCHITECTURE.md §8). A live database
