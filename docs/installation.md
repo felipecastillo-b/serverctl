@@ -107,8 +107,10 @@ cd serverctl
 make build
 ```
 
-Requires Go 1.24+ and the systemd headers: `systemd-libs` on Arch,
-`libsystemd-dev` on Debian/Ubuntu. The binary lands in `bin/serverctl`.
+Requires Go 1.26.11+ and the systemd headers: `systemd-libs` on Arch,
+`libsystemd-dev` on Debian/Ubuntu. The `go` directive in `go.mod` is a hard
+minimum: with `GOTOOLCHAIN=local` or an offline build, install that toolchain
+explicitly. The binary lands in `bin/serverctl`.
 
 ## Updates and uninstall
 
