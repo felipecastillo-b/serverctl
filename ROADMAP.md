@@ -1,9 +1,9 @@
 # serverctl Roadmap
 
-**Current release: [v0.19.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.19.0) (2026-12-06).**
+**Current release: [v0.20.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.20.0) (2026-12-07).**
 
 serverctl is a local-first, single-binary TUI for Linux server administration
-and monitoring over SSH. Every milestone through v0.19.0 is shipped; per-release
+and monitoring over SSH. Every milestone through v0.20.0 is shipped; per-release
 details live in [GitHub Releases](https://github.com/felipecastillo-b/serverctl/releases).
 This document stays forward-looking: the active queue is **A — adoption and
 first users**, followed by **B — product depth** and **C — quality and
@@ -24,7 +24,7 @@ robustness** once A is complete.
 ### Release policy (0.x)
 
 - Bug-fix-only batches tag patch releases: `v0.18.1`, `v0.18.2`, ...
-- The first new feature or visible change bumps MINOR: `v0.19.0`.
+- The first new feature or visible change bumps MINOR: `v0.20.0`.
 - Docs-only changes ride along with the next release and do not need a tag.
 - Tags are annotated (`serverctl vX.Y.Z — summary`); the release workflow
   publishes automatically on tag push.
@@ -39,17 +39,20 @@ queue is GitHub issues.
 
 ## 2. Current state
 
-**v0.19.0** ships the full single-host surface: Dashboard, Processes, Services,
+**v0.20.0** ships the full single-host surface: Dashboard, Processes, Services,
 Logs, Storage, Network, Packages, Users and Containers, under a command palette,
 five themes, a screen stack with detail views, keyboard/mouse parity, guarded
-actions with confirmation and audit, deterministic `--demo` data, and OSC52
-copy.
+actions with confirmation and audit, deterministic `--demo` data, OSC52 copy,
+and `serverctl doctor`: read-only PASS/WARN/FAIL first-run diagnostics for
+systemd/D-Bus, journal access, container sockets, sensors, package detection,
+config, terminal clipboard support and the Linux/glibc floor, each with the
+exact fix.
 
 Distribution now starts with a checksum-verifying one-line installer, and every
 release carries amd64/arm64 `.deb` and `.rpm` assets alongside the tarballs and
 checksums. Packages are release assets, not apt/dnf repositories; AUR
 publication remains blocked (§3). The engineering baseline is green: build, vet,
-lint, tests, race detector and coverage run in CI, and the suite is at 87.6%
+lint, tests, race detector and coverage run in CI, and the suite is at 87.5%
 statement coverage. Per-release history lives in GitHub Releases, not here.
 
 ## 3. Known limitations
@@ -78,41 +81,20 @@ issue labeled `bug`.
 
 ## 4. Next queue: A — Adoption and first users
 
-A is the only active queue. A1 shipped in v0.19.0. A2–A5 are launch blockers;
-A6 runs in parallel from day one; A7–A8 are post-launch polish unless there is
-spare capacity before launch. Each item becomes a GitHub Issue before
-implementation.
+A is the only active queue. A1 shipped in v0.19.0 and A2 in v0.20.0. A3–A5 are
+launch blockers; A6 runs in parallel from day one; A7–A8 are post-launch polish
+unless there is spare capacity before launch. Each item becomes a GitHub Issue
+before implementation.
 
-**Start order:** A2 → A3 → A4 → A5, with A6 in parallel. A7 and A8 follow the
-first user feedback.
+**Start order:** A3 → A4 → A5, with A6 in parallel. A7 and A8 follow the first
+user feedback.
 
-**Tracking issues:** A2 [#134](https://github.com/felipecastillo-b/serverctl/issues/134),
-A3 [#135](https://github.com/felipecastillo-b/serverctl/issues/135),
+**Tracking issues:** A3 [#135](https://github.com/felipecastillo-b/serverctl/issues/135),
 A4 [#136](https://github.com/felipecastillo-b/serverctl/issues/136),
 A5 [#137](https://github.com/felipecastillo-b/serverctl/issues/137),
 A6 [#138](https://github.com/felipecastillo-b/serverctl/issues/138),
 A7 [#139](https://github.com/felipecastillo-b/serverctl/issues/139),
 A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140).
-
-### A2 — `serverctl doctor`
-
-**Type:** feature/UX · **Impact:** high · **Effort:** M
-
-First-run failures are predictable: systemd D-Bus, journal groups, Docker/Podman
-socket permissions, hwmon sensors, package manager detection and clipboard
-support. Each one currently becomes a support conversation.
-
-Scope:
-
-- `serverctl doctor` (or `--doctor` if a subcommand is not worth the parser
-  change): PASS/WARN/FAIL lines with the exact fix; no writes; non-zero exit on
-  FAIL.
-- Cover systemd/D-Bus, journal read access, Docker/Podman socket, sensors,
-  package manager, config path/permissions, version/glibc and OSC52/tmux.
-- Tests inject each failure; README troubleshooting links to it.
-
-Done when: it runs on a clean VPS and on the audit host and explains every
-failure without guessing.
 
 ### A3 — README, positioning and discovery
 
