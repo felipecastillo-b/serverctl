@@ -109,6 +109,7 @@ bin/serverctl                  # launch the TUI (q or ctrl+c quits, ? help, ctrl
 bin/serverctl -demo            # deterministic demo data; no system access, actions simulated
 bin/serverctl -config FILE     # launch with a specific config file
 bin/serverctl -version         # print the build version and exit
+bin/serverctl doctor           # read-only first-run diagnostics with exact fixes
 ```
 
 Demo mode renders curated fixtures for every screen and a fixed
@@ -208,6 +209,18 @@ polkit.addRule(function (action, subject) {
 ```
 
 Then add your user to the group: `usermod -aG serverctl $USER`.
+
+## Troubleshooting
+
+If a screen is empty or an action fails, run `serverctl doctor`. It is a
+read-only diagnostic: it checks systemd/D-Bus, journal access, Docker/Podman
+sockets, hardware sensors, package-manager detection, the config file,
+terminal clipboard support and the Linux/glibc floor. Every line is PASS, WARN
+or FAIL with the exact next command; the command exits non-zero on FAIL, so it
+is safe to paste into a bug report.
+
+Install-time issues (unsupported libc, old glibc, `PATH`) are covered in
+[docs/installation.md](docs/installation.md#troubleshooting).
 
 ## Project docs
 
