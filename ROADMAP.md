@@ -281,6 +281,8 @@ needs it. It is listed here so it is not forgotten.
    `git push origin vX.Y.Z`.
 4. `release.yml` builds amd64/arm64, attaches the `.deb`/`.rpm` assets and
    publishes the GitHub release automatically.
-5. Post-release: update README status and verify the published assets on a fresh
-   VPS and on Arch (`install.sh`, `.deb`/`.rpm` install, `serverctl --version`).
-   The parked PKGBUILD stays frozen until AUR registrations reopen.
+5. Post-release: paste the README hero GIF link and the first README paragraph
+   into the release body, update README status, and verify the published assets
+   on a fresh VPS and on Arch (`install.sh`, `.deb`/`.rpm` install,
+   `serverctl --version`). The parked PKGBUILD stays frozen until AUR
+   registrations reopen.
