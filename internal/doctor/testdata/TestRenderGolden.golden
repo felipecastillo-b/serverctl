@@ -1,0 +1,12 @@
+serverctl doctor v0.19.0
+read-only diagnostics; no changes are made
+
+PASS  platform    serverctl v0.19.0, go1.24, linux/amd64, arch, kernel 6.12.1, glibc 2.44
+PASS  systemd     systemd 262 via D-Bus
+PASS  config      no config file; defaults are in use
+WARN  journal     journal tail returned no entries (empty journal or missing permissions)
+                  fix: add your user to the systemd-journal group (or adm) and re-login
+WARN  containers  /var/run/docker.sock exists but is not accessible: permission denied
+                  fix: add your user to the docker group and re-login
+
+doctor: 3 PASS, 2 WARN, 0 FAIL
