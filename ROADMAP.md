@@ -110,14 +110,16 @@ Scope:
   read-only by default, guarded actions.
 - “Who it is for / who it is not for” section.
 - Comparison table: btop, Glances, Cockpit, systemctl-tui; “choose X if…”.
-- GitHub description, topics (`systemd`, `sysadmin`, `ssh`,
+- GitHub description and topics (`systemd`, `sysadmin`, `ssh`,
   `server-management`, `homelab`, `selfhosted`, `bubbletea`,
-  `cockpit-alternative`) and social preview.
+  `cockpit-alternative`).
+- Social preview image: deferred until the maintainer uploads one; the
+  repository keeps the auto-generated card.
 - “What serverctl is not” section (no multi-host, history, web UI or package
   updates).
 
 Done when: a visitor understands the product, the audience and the install path
-in under 15 seconds.
+in under 15 seconds, and the repository metadata matches the README pitch.
 
 ### A4 — Demo and comparison content
 
