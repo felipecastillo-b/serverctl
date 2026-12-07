@@ -1,10 +1,16 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/felipecastillo-b/serverctl/internal/doctor"
 )
 
 // writeConfig writes body to a config.yaml under the test's temp directory
@@ -86,5 +92,90 @@ func TestRunRejectsInvalidConfig(t *testing.T) {
 				t.Errorf("error %q does not contain %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestRunCLIDoctorDispatches(t *testing.T) {
+	var gotArgs []string
+	var out, errOut bytes.Buffer
+
+	code := runCLIWith([]string{"doctor", "--config", "x"}, &out, &errOut,
+		func(args []string, stdout, stderr io.Writer) int {
+			gotArgs = append([]string(nil), args...)
+			_, _ = io.WriteString(stdout, "fake doctor")
+			return 0
+		})
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	if !slices.Equal(gotArgs, []string{"--config", "x"}) {
+		t.Errorf("doctor args = %v, want [--config x]", gotArgs)
+	}
+	if got, want := out.String(), "fake doctor"; got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+}
+
+func TestRunCLIDoctorExitCode(t *testing.T) {
+	code := runCLIWith([]string{"doctor"}, io.Discard, io.Discard,
+		func([]string, io.Writer, io.Writer) int { return 1 })
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+}
+
+func TestRunDoctorRejectsUnexpectedArgument(t *testing.T) {
+	code := runDoctorWith([]string{"extra"}, io.Discard, io.Discard,
+		func(doctor.Options) []doctor.Check {
+			t.Fatal("checks ran despite the unexpected argument")
+			return nil
+		})
+	if code != 2 {
+		t.Fatalf("exit code = %d, want 2", code)
+	}
+}
+
+func TestRunDoctorFailExitCode(t *testing.T) {
+	var out bytes.Buffer
+	checks := []doctor.Check{{Name: "fake", Run: func(context.Context) doctor.Result {
+		return doctor.Result{Status: doctor.Fail, Detail: "boom", Fix: "fix it"}
+	}}}
+
+	code := runDoctorWith(nil, &out, io.Discard, func(doctor.Options) []doctor.Check {
+		return checks
+	})
+
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(out.String(), "FAIL") {
+		t.Errorf("stdout %q does not contain FAIL", out.String())
+	}
+	if !strings.Contains(out.String(), "fix: fix it") {
+		t.Errorf("stdout %q does not contain the fix", out.String())
+	}
+}
+
+func TestRunTUIPrintsVersion(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := runTUI([]string{"--version"}, &out, &errOut)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	if got, want := out.String(), "serverctl "+version+"\n"; got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+}
+
+func TestRunTUIRejectsUnknownFlag(t *testing.T) {
+	if code := runTUI([]string{"--nope"}, io.Discard, io.Discard); code != 2 {
+		t.Fatalf("exit code = %d, want 2", code)
+	}
+}
+
+func TestRunTUIHelpExitsZero(t *testing.T) {
+	if code := runTUI([]string{"--help"}, io.Discard, io.Discard); code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
 	}
 }
