@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/felipecastillo-b/serverctl/main/ins
 
 [Review the script first](install.sh) or use [another method](#install).
 
-**Status:** [v0.20.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.20.0)
+**Status:** [v0.20.1](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.20.1)
 (2026-12-07) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
 [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
 

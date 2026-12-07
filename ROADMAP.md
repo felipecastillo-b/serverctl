@@ -1,6 +1,6 @@
 # serverctl Roadmap
 
-**Current release: [v0.20.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.20.0) (2026-12-07).**
+**Current release: [v0.20.1](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.20.1) (2026-12-07).**
 
 serverctl is a local-first, single-binary TUI for Linux server administration
 and monitoring over SSH. Every milestone through v0.20.0 is shipped; per-release
