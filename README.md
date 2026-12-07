@@ -1,6 +1,6 @@
 # serverctl
 
-**Local-first, single-binary TUI for Linux server administration and monitoring over SSH.**
+**Single-host Linux server administration and monitoring in your terminal — over SSH, no browser, no daemon.**
 
 [![CI](https://github.com/felipecastillo-b/serverctl/actions/workflows/ci.yml/badge.svg)](https://github.com/felipecastillo-b/serverctl/actions/workflows/ci.yml)
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)](go.mod)
@@ -12,9 +12,44 @@ One SSH session, one binary: dashboard, processes, services and journal, storage
 network, packages, sessions and containers. Read-only by default, with every
 mutation whitelisted, confirmed, polkit-gated and audited.
 
+Built for sysadmins and homelab operators who manage one Linux host at a time and
+want `htop`, `systemctl` and `journalctl` in one keyboard-driven screen. Not a
+fleet manager, a metrics database, a web UI or a replacement for btop, Glances or
+Cockpit — see [Who it is for](#who-it-is-for) and
+[What serverctl is not](#what-serverctl-is-not).
+
+**Install:** one line into `~/.local/bin`, checksum-verified and no sudo:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/felipecastillo-b/serverctl/main/install.sh | sh
+```
+
+[Review the script first](install.sh) or use [another method](#install).
+
 **Status:** [v0.20.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.20.0)
 (2026-12-07) · [Releases](https://github.com/felipecastillo-b/serverctl/releases) ·
 [Roadmap](ROADMAP.md) · [Architecture](ARCHITECTURE.md)
+
+## Who it is for
+
+- **Sysadmins and homelab operators** who manage one Linux host at a time and
+  want the daily triage loop in one terminal.
+- **SSH-first workflows**: you already work in a terminal and do not want a
+  browser, a daemon or an agent on the host.
+- **Read-only-first operators**: you want to inspect first and act only through
+  explicit, confirmed, audited actions.
+- **systemd hosts on glibc 2.34+**: Arch Linux is the verified platform;
+  Debian/Ubuntu and Fedora/RHEL package counts are fixture-tested.
+
+## Who it is not for
+
+- **Fleets and multi-host dashboards.** Use Cockpit, Grafana or a
+  configuration-management tool.
+- **Historical metrics and alerting.** Use Netdata, Prometheus or Grafana.
+- **Web-first teams.** Use Cockpit.
+- **Deep systemd unit authoring.** Use systemctl-tui.
+- **Package management.** Use your package manager, or Cockpit where PackageKit
+  is available.
 
 ## Why serverctl?
 
@@ -23,18 +58,39 @@ moment you want all of them in one screen — and a safe way to act on what you
 see — without installing a web UI, a metrics stack or a configuration-management
 tool.
 
-| | serverctl | ssh + coreutils | htop / btop | Cockpit | Netdata / Grafana |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Terminal-native over SSH (no browser) | ✅ | ✅ | ✅ | ❌ | ❌ |
-| One view for monitoring, services, storage, network and containers | ✅ | ❌ | ❌ | ✅ | ❌ |
-| Single binary; no daemon, database or web server | ✅ | ❌ | ✅ | ❌ | ❌ |
-| Read-only by default; mutations whitelisted, confirmed, polkit-gated and audited | ✅ | ❌ | ⚠️ | ❌ | ✅ |
-| Historical metrics | ❌ by design | ❌ | ❌ | ⚠️ | ✅ |
+### How serverctl compares
 
-⚠️ partial: htop and btop can send process signals; Cockpit's metrics history
-needs the optional PCP packages. Cockpit and Netdata are good at what they do —
-the point is the shape of the tool, not a ranking. serverctl has no history and
-no multi-host view; see [Out of scope](ROADMAP.md#5-out-of-scope).
+| Tool | Best at | Choose it if... |
+|------|---------|-----------------|
+| **serverctl** | Single-host terminal admin: monitoring, services, journal, storage, network, packages, sessions and containers in one TUI | You manage one Linux host over SSH and want read-only defaults with guarded, audited actions |
+| **[btop](https://github.com/aristocratos/btop)** | Resource monitoring and process signals | You want the most polished resource monitor and nothing else |
+| **[Glances](https://github.com/nicolargo/glances)** | Cross-platform monitoring with a web UI, client/server mode and exports | You need metrics from more than one host, a browser view or metrics export |
+| **[Cockpit](https://cockpit-project.org/)** | Web-based multi-host administration, including package updates | You want a browser UI, fleet dashboards or point-and-click package management |
+| **[systemctl-tui](https://github.com/rgwood/systemctl-tui)** | Focused systemd browsing, unit actions, timers and unit-file editing | You want a systemd specialist and do not need monitoring, storage or network |
+| **ssh + coreutils** | The smallest possible surface | You want no TUI and no extra binary |
+| **[Netdata](https://github.com/netdata/netdata) / [Grafana](https://grafana.com/)** | Historical metrics, dashboards and alerting | You need history and alerting, not live single-host triage |
+
+serverctl is terminal-native, single-binary and daemonless. It is read-only by
+default; every mutation is whitelisted, confirmed, polkit-gated and audited. It
+has no history and no multi-host view. btop and systemctl-tui can act on the
+host; Glances needs an external store for history; Cockpit's package updates
+depend on PackageKit.
+
+## What serverctl is not
+
+- **Not a multi-host or fleet manager.** It manages the host it runs on; there is
+  no inventory, fan-out or central dashboard.
+- **Not a metrics database.** It shows live state only; there is no history,
+  retention or alerting.
+- **Not a web UI or remote API.** It is a terminal application; there is no
+  browser front end, daemon or HTTP API.
+- **Not a package manager.** It counts installed packages; it does not list,
+  install, upgrade or remove them.
+- **Not a systemd unit editor.** It lists units and performs guarded
+  start/stop/restart actions; it does not edit unit files or manage timers.
+- **Not a replacement for btop, Glances or Cockpit.** They are better at pure
+  monitoring, cross-platform metrics or web-based multi-host administration;
+  serverctl is the single-host terminal alternative.
 
 ## Requirements
 
