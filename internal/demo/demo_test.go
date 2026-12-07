@@ -3,6 +3,7 @@ package demo
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -202,6 +203,101 @@ func TestFixedClockAndFakeActions(t *testing.T) {
 	if err := sources.Audit("process.signal", "pid 1701 (node)", "confirmed", ""); err != nil {
 		t.Errorf("demo audit sink: %v", err)
 	}
+	if sources.Copy == nil {
+		t.Error("demo mode must inject a no-op clipboard sink")
+	} else {
+		sources.Copy("demo detail")
+	}
+}
+
+func TestSimulatedLifecycleUpdatesListings(t *testing.T) {
+	sources := Sources()
+
+	unit := func(units []core.Service, name string) core.Service {
+		t.Helper()
+		for _, u := range units {
+			if u.Name == name {
+				return u
+			}
+		}
+		t.Fatalf("unit %q missing from listing", name)
+		return core.Service{}
+	}
+	failed := func(units []core.Service) int {
+		n := 0
+		for _, u := range units {
+			if u.Active == "failed" && strings.HasSuffix(u.Name, ".service") {
+				n++
+			}
+		}
+		return n
+	}
+	assertFail2ban := func(wantActive, wantSub string) {
+		t.Helper()
+		for _, listing := range []struct {
+			name  string
+			units func() ([]core.Service, error)
+		}{
+			{"services", sources.Services.Units},
+			{"attention", sources.Dashboard.LoadedUnits},
+		} {
+			units, err := listing.units()
+			if err != nil {
+				t.Fatalf("%s listing: %v", listing.name, err)
+			}
+			got := unit(units, "fail2ban.service")
+			if got.Active != wantActive || got.Sub != wantSub {
+				t.Errorf("%s listing state = %s/%s, want %s/%s",
+					listing.name, got.Active, got.Sub, wantActive, wantSub)
+			}
+		}
+	}
+
+	units, _ := sources.Dashboard.LoadedUnits()
+	before := failed(units)
+	if before == 0 {
+		t.Fatal("demo attention needs failed units before the simulated action")
+	}
+	assertFail2ban("failed", "failed")
+
+	if err := sources.Units.Restart("fail2ban.service"); err != nil {
+		t.Fatalf("simulated restart: %v", err)
+	}
+	assertFail2ban("active", "running")
+	units, _ = sources.Dashboard.LoadedUnits()
+	if after := failed(units); after != before-1 {
+		t.Errorf("failed units after restart = %d, want %d", after, before-1)
+	}
+
+	if err := sources.Units.Stop("fail2ban.service"); err != nil {
+		t.Fatalf("simulated stop: %v", err)
+	}
+	assertFail2ban("inactive", "dead")
+
+	if err := sources.Units.Start("fail2ban.service"); err != nil {
+		t.Fatalf("simulated start: %v", err)
+	}
+	assertFail2ban("active", "running")
+}
+
+// TestSimulatedLifecycleIsPerSources pins the independence contract: two
+// Sources never share the simulated state, so a demo action can never leak
+// between screens or recordings.
+func TestSimulatedLifecycleIsPerSources(t *testing.T) {
+	first, second := Sources(), Sources()
+	if err := first.Units.Restart("fail2ban.service"); err != nil {
+		t.Fatalf("simulated restart: %v", err)
+	}
+	units, _ := second.Services.Units()
+	for _, unit := range units {
+		if unit.Name == "fail2ban.service" {
+			if unit.Active != "failed" {
+				t.Errorf("second Sources state = %s, want failed", unit.Active)
+			}
+			return
+		}
+	}
+	t.Fatal("fail2ban.service missing from the second listing")
 }
 
 func TestNetworkCountersAdvance(t *testing.T) {

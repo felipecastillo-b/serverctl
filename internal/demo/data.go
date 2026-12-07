@@ -115,11 +115,22 @@ func (p *processSource) CPUStats() (collectors.CPUSample, []collectors.CPUSample
 }
 
 func (b *base) Units() ([]core.Service, error) {
-	return append([]core.Service(nil), demoUnits...), nil
+	return b.unitListing(), nil
 }
 
 func (b *base) LoadedUnits() ([]core.Service, error) {
-	return append([]core.Service(nil), demoUnits...), nil
+	return b.unitListing(), nil
+}
+
+// unitListing returns a fresh copy of the service fixtures with the
+// simulated lifecycle states overlaid: the Services screen and the
+// dashboard attention panel then agree on what a demo action did.
+func (b *base) unitListing() []core.Service {
+	out := append([]core.Service(nil), demoUnits...)
+	if b.units != nil {
+		b.units.apply(out)
+	}
+	return out
 }
 
 func (b *base) Filesystems() ([]core.Partition, error) {
