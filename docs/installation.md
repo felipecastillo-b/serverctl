@@ -136,3 +136,4 @@ the installer or the packages.
 | `glibc <x> is too old` | The release needs glibc 2.34+ (Debian 12+, Ubuntu 22.04+). |
 | `command not found: serverctl` | Add the install directory to `PATH`. |
 | `libsystemd` or journal errors | The journal screen needs libsystemd at runtime; any systemd host ships it. |
+| A screen is empty or an action fails | Run `serverctl doctor` for read-only PASS/WARN/FAIL diagnostics with the exact fix. |
