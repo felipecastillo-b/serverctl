@@ -1,6 +1,6 @@
 module github.com/felipecastillo-b/serverctl
 
-go 1.24.2
+go 1.26.11
 
 require (
 	github.com/charmbracelet/bubbles v1.0.1
