@@ -111,7 +111,7 @@ func shortContainerID(id string) string {
 	return id[:shortLen]
 }
 
-// containerSocketCandidates resolves the unix sockets a collector
+// ContainerSocketCandidates resolves the unix sockets a container client
 // should try, first successful wins (ARCHITECTURE.md §8). The order is
 // deliberate: an explicit endpoint override is authoritative, then
 // the caller's own rootless runtime, then the system-wide sockets, so
@@ -136,7 +136,7 @@ func shortContainerID(id string) string {
 // XDG_RUNTIME_DIR commonly IS /run/user/<uid> (systemd sets it that
 // way), which would otherwise repeat both rootless paths. getenv and
 // uid are injected, keeping the resolution hermetic for tests.
-func containerSocketCandidates(getenv func(string) string, uid int) ([]string, error) {
+func ContainerSocketCandidates(getenv func(string) string, uid int) ([]string, error) {
 	if raw := getenv(containerHostEnv); raw != "" {
 		path, err := containerSocketPath(raw)
 		if err != nil {
@@ -175,6 +175,13 @@ func containerSocketCandidates(getenv func(string) string, uid int) ([]string, e
 	add("/run/podman/podman.sock")
 	add("/var/run/docker.sock")
 	return candidates, nil
+}
+
+// containerSocketCandidates is the package-internal alias used by the
+// container client; the exported function lets the doctor command share the
+// same candidate order.
+func containerSocketCandidates(getenv func(string) string, uid int) ([]string, error) {
+	return ContainerSocketCandidates(getenv, uid)
 }
 
 // containerSocketPath normalizes one endpoint value into the socket

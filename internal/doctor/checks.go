@@ -19,6 +19,8 @@ func DefaultChecks(opts Options) []Check {
 			entries, _, err := sys.Tail("", 1)
 			return len(entries), err
 		}),
+		containersCheck(os.Getenv, os.Getuid(), collectors.ContainerSocketCandidates, os.Stat, dialContainerSocket),
+		sensorsCheck(sys.Sensors, hwmonPresent),
 		packagesCheck(sys.PackageManager, sys.DistroID),
 	}
 }
