@@ -7,10 +7,11 @@ import (
 )
 
 // DefaultChecks returns the diagnostics behind `serverctl doctor` in report
-// order. This slice ships the shared report framework and the config check;
-// the systemd check and the subcommand land in the next slice.
+// order. The core checks run first; later slices append the optional module
+// checks.
 func DefaultChecks(opts Options) []Check {
 	return []Check{
+		systemdCheck(os.Stat, connectSystemd),
 		configCheck(opts.ConfigPath, os.Stat, config.Load, opts.ValidateConfig),
 	}
 }
