@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/exp/golden"
@@ -73,6 +74,14 @@ func TestExitCode(t *testing.T) {
 				t.Errorf("ExitCode() = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRenderLinksTroubleshootingDocs(t *testing.T) {
+	report := Report{Version: "v0.20.1"}
+	const want = "https://github.com/felipecastillo-b/serverctl/blob/main/docs/troubleshooting.md"
+	if !strings.Contains(report.Render(), want) {
+		t.Errorf("Render() does not link %s: %q", want, report.Render())
 	}
 }
 

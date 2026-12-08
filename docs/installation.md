@@ -132,6 +132,10 @@ the installer or the packages.
 
 ## Troubleshooting
 
+This table is install-time only. Runtime failures — polkit over SSH, journal
+visibility, container sockets, clipboard and the platform floor — are covered
+in [troubleshooting.md](troubleshooting.md).
+
 | Symptom | Cause and fix |
 |---------|---------------|
 | `musl libc detected` | Alpine/musl is unsupported; use a glibc distribution. |
