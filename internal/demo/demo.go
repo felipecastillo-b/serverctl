@@ -22,7 +22,7 @@ var Now = time.Date(2026, 12, 4, 14, 32, 0, 0, time.UTC)
 // Sources returns a fresh set of demo adapters. Each call owns its CPU,
 // process and network sequence counters, so two Sources never share state.
 func Sources() screens.Sources {
-	base := &base{}
+	base := &base{units: newUnitState()}
 	return screens.Sources{
 		Dashboard:  &dashboardSource{base: base},
 		Processes:  &processSource{},
@@ -36,8 +36,9 @@ func Sources() screens.Sources {
 		Attempts:   base,
 		Containers: base,
 		Signal:     SimulatedSignal{},
-		Units:      SimulatedUnits{},
+		Units:      SimulatedUnits{state: base.units},
 		Audit:      NoopAudit,
+		Copy:       NoopCopy,
 		Now:        func() time.Time { return Now },
 	}
 }
@@ -46,11 +47,17 @@ func Sources() screens.Sources {
 // audit log.
 func NoopAudit(string, string, string, string) error { return nil }
 
+// NoopCopy is the demo clipboard sink: a copied detail shows its transient
+// note without emitting an OSC52 sequence to the recording terminal or the
+// user's clipboard.
+func NoopCopy(string) {}
+
 // base implements the static read ports shared by several screens: the
 // service listing and attention sources, the journal tail, storage, network
 // sockets, packages, users and containers.
 type base struct {
 	netTick int
+	units   *unitState
 }
 
 // dashboardSource implements screens.DashboardSource over base's static

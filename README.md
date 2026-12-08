@@ -6,7 +6,7 @@
 [![Go 1.26.11+](https://img.shields.io/badge/Go-1.26.11+-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[![serverctl demo: dashboard, processes, services, storage and network](docs/assets/demo.gif)](docs/assets/demo.gif)
+[![serverctl demo: attention panel, guarded service restart, journal and detail copy](docs/assets/demo.gif)](docs/assets/demo.gif)
 
 One SSH session, one binary: dashboard, processes, services and journal, storage,
 network, packages, sessions and containers. Read-only by default, with every
@@ -75,6 +75,9 @@ default; every mutation is whitelisted, confirmed, polkit-gated and audited. It
 has no history and no multi-host view. btop and systemctl-tui can act on the
 host; Glances needs an external store for history; Cockpit's package updates
 depend on PackageKit.
+
+Full comparison and when each tool is the better choice:
+[docs/comparison.md](docs/comparison.md).
 
 ## What serverctl is not
 
