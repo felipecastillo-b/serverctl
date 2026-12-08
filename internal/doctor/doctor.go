@@ -51,6 +51,12 @@ type Report struct {
 	Results []Result
 }
 
+// troubleshootingURL is the published first-action guide. It is a stable,
+// unambiguous URL on purpose: doctor output is pasted into bug reports and
+// terminal scrollback far from the repository, so a relative link would be
+// useless there.
+const troubleshootingURL = "https://github.com/felipecastillo-b/serverctl/blob/main/docs/troubleshooting.md"
+
 // Run executes every check in order. A nil Run fails its check instead of
 // panicking, so one broken check never hides the rest of the report.
 func Run(ctx context.Context, version string, checks []Check) Report {
@@ -112,6 +118,7 @@ func (r Report) Render() string {
 
 	pass, warn, fail := r.Counts()
 	fmt.Fprintf(&b, "\ndoctor: %d PASS, %d WARN, %d FAIL\n", pass, warn, fail)
+	fmt.Fprintf(&b, "\ndocs: %s\n", troubleshootingURL)
 	return b.String()
 }
 

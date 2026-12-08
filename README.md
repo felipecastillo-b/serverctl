@@ -253,21 +253,12 @@ the system D-Bus, where PolicyKit decides whether the caller may run them.
 
 From an active local session most distros let administrative users manage units
 without a password. An SSH session is not "active local" to polkit, so managing
-units over SSH typically fails with an interactive-authentication error —
-serverctl deliberately ships no polkit authentication agent. Grant the right
-explicitly instead, e.g. `/etc/polkit-1/rules.d/49-serverctl.rules`:
-
-```javascript
-// Allow members of the "serverctl" group to manage systemd units.
-polkit.addRule(function (action, subject) {
-    if (subject.isInGroup("serverctl") &&
-        action.id == "org.freedesktop.systemd1.manage-units") {
-        return polkit.Result.YES;
-    }
-});
-```
-
-Then add your user to the group: `usermod -aG serverctl $USER`.
+units over SSH typically fails with an interactive-authentication error;
+serverctl deliberately ships no polkit authentication agent and never handles
+passwords. For a one-off action use `sudo systemctl`; to let serverctl perform
+actions over SSH, grant the right with a polkit rule. The rule and the exact
+steps are in
+[docs/troubleshooting.md](docs/troubleshooting.md#service-actions-over-ssh-fail-polkit).
 
 ## Troubleshooting
 
@@ -278,7 +269,11 @@ terminal clipboard support and the Linux/glibc floor. Every line is PASS, WARN
 or FAIL with the exact next command; the command exits non-zero on FAIL, so it
 is safe to paste into a bug report.
 
-Install-time issues (unsupported libc, old glibc, `PATH`) are covered in
+The full symptom → cause → first action guide is
+[docs/troubleshooting.md](docs/troubleshooting.md): polkit over SSH, journal
+groups, container socket permissions, OSC52/tmux clipboard, the glibc 2.34+ and
+systemd floors, and the AUR status. Install-time issues (unsupported libc, old
+glibc, `PATH`) are covered in
 [docs/installation.md](docs/installation.md#troubleshooting).
 
 ## Project docs
@@ -290,6 +285,7 @@ Install-time issues (unsupported libc, old glibc, `PATH`) are covered in
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow, commit conventions, quality and security gates |
 | [SECURITY.md](SECURITY.md) | Supported versions and the private vulnerability reporting channel |
 | [docs/installation.md](docs/installation.md) | Installer options, manual downloads, packages, updates and uninstall |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Known failures and limitations, each with the first action or an explicit "not supported" |
 | [docs/](docs/README.md) | Screenshot and demo assets, and how to regenerate them |
 
 ## Development

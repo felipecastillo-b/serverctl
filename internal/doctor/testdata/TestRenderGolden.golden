@@ -10,3 +10,5 @@ WARN  containers  /var/run/docker.sock exists but is not accessible: permission 
                   fix: add your user to the docker group and re-login
 
 doctor: 3 PASS, 2 WARN, 0 FAIL
+
+docs: https://github.com/felipecastillo-b/serverctl/blob/main/docs/troubleshooting.md
