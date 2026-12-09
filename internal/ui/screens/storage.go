@@ -82,7 +82,7 @@ func (k fsSortKey) String() string {
 
 // storageKeys holds the configurable actions of the Storage screen.
 type storageKeys struct {
-	ToggleView, Filter, SortUse, SortMount, SortSize, SortName key.Binding
+	ToggleView, Filter, SortUse, SortMount, SortSize, SortName, Copy key.Binding
 }
 
 // defaultStorageKeys returns the built-in storage bindings.
@@ -94,6 +94,7 @@ func defaultStorageKeys() storageKeys {
 		SortMount:  key.NewBinding(key.WithKeys("m"), key.WithHelp("m", "sort by mount")),
 		SortSize:   key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "sort by size")),
 		SortName:   key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "sort by name (disks)")),
+		Copy:       key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy row")),
 	}
 }
 
@@ -107,6 +108,7 @@ func (k *storageKeys) slots() map[string]*key.Binding {
 		"sort_mount":  &k.SortMount,
 		"sort_size":   &k.SortSize,
 		"sort_name":   &k.SortName,
+		"copy":        &k.Copy,
 	}
 }
 
@@ -139,7 +141,7 @@ func (k *storageKeys) apply(overrides map[string]string) error {
 // hints returns the bindings in help-overlay order.
 func (k *storageKeys) hints() []key.Binding {
 	return []key.Binding{
-		k.ToggleView, k.Filter, k.SortUse, k.SortMount, k.SortSize, k.SortName,
+		k.ToggleView, k.Copy, k.Filter, k.SortUse, k.SortMount, k.SortSize, k.SortName,
 	}
 }
 
@@ -152,6 +154,11 @@ type storage struct {
 	theme  theme.Theme
 
 	keys storageKeys
+
+	// copier writes the selected row to the clipboard; tests inject a
+	// recorder and demo mode a no-op. copy is the shared transient note.
+	copier Copier
+	copy   copyNote
 
 	// interval is the screen's own refresh cadence; the per-half
 	// lastGood instants are the keeps-last-good bookkeeping of §5: a
@@ -223,6 +230,7 @@ func newStorage(lister core.StorageLister, th theme.Theme, interval time.Duratio
 		table:  tbl,
 		filter: filter,
 		keys:   keys,
+		copier: DefaultCopier,
 		// The attention sort is the natural first sort of a storage
 		// monitor: the fullest filesystem is the one needing eyes.
 		fsSort:    fsSortUse,
@@ -281,6 +289,14 @@ func (s *storage) columnsFor(width int) []table.Column {
 	return fsColumnsFor(width)
 }
 
+// setCopier replaces the clipboard writer; All uses it to install the
+// injected copier.
+func (s *storage) setCopier(copier Copier) {
+	if copier != nil {
+		s.copier = copier
+	}
+}
+
 // SetTheme restyles the screen in place after a runtime theme change.
 func (s *storage) SetTheme(th theme.Theme) {
 	s.theme = th
@@ -327,6 +343,8 @@ func (s *storage) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.disksLastGood = time.Now()
 		}
 		s.reapply()
+	case copyClearMsg:
+		s.copy.clear(msg)
 	}
 	return s, nil
 }
@@ -370,6 +388,8 @@ func (s *storage) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 	case key.Matches(msg, s.keys.ToggleView):
 		s.toggleView()
 		return s, nil, true
+	case key.Matches(msg, s.keys.Copy):
+		return s, s.copySelected(), true
 	case key.Matches(msg, s.keys.Filter):
 		s.filtering = true
 		s.filter.Focus()
@@ -408,6 +428,57 @@ func (s *storage) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		return s.claimNav(msg)
 	}
 	return s, nil, true
+}
+
+// copySelected writes the cursor's row of the active view to the injected
+// clipboard as one tab-separated line of full values and arms the transient
+// note. An empty listing is a no-op.
+func (s *storage) copySelected() tea.Cmd {
+	if s.view == storageDisks {
+		idx, ok := selectedIndex(s.table.Cursor(), len(s.diskView))
+		if !ok {
+			return nil
+		}
+		if s.copier != nil {
+			s.copier(diskCopyText(s.diskView[idx]))
+		}
+		return s.copy.arm()
+	}
+	idx, ok := selectedIndex(s.table.Cursor(), len(s.fsView))
+	if !ok {
+		return nil
+	}
+	if s.copier != nil {
+		s.copier(fsCopyText(s.fsView[idx]))
+	}
+	return s.copy.arm()
+}
+
+// fsCopyText renders one filesystem row as plain text in the table's column
+// order, keeping device, mount and type whole instead of clipped.
+func fsCopyText(part core.Partition) string {
+	return strings.Join([]string{
+		part.Device,
+		part.Mount,
+		part.FSType,
+		format.Bytes(part.Total),
+		format.Bytes(part.Used),
+		format.Bytes(part.Avail),
+		usePctCell(part.UsedPct),
+	}, "\t")
+}
+
+// diskCopyText renders one disk row as plain text in the table's column
+// order, with the same display formats the cells use.
+func diskCopyText(disk core.Disk) string {
+	return strings.Join([]string{
+		disk.Name,
+		disk.Model,
+		format.Bytes(disk.SizeBytes),
+		strconv.Itoa(len(disk.Partitions)),
+		strconv.FormatUint(disk.Reads, 10),
+		strconv.FormatUint(disk.Writes, 10),
+	}, "\t")
 }
 
 // claimNav offers the key to the table's navigation bindings only;
@@ -852,10 +923,10 @@ func (s *storage) rowsFor(width int) []table.Row {
 func (s *storage) statusLine(muted, danger lipgloss.Style) string {
 	if s.view == storageDisks {
 		if s.diskErr != nil {
-			return errStatus(s.diskErr, s.disksLastGood, muted, danger)
+			return appendCopyNote(errStatus(s.diskErr, s.disksLastGood, muted, danger), s.copy.status, muted)
 		}
 		if !s.disksLoaded {
-			return loadingStatus(muted)
+			return appendCopyNote(loadingStatus(muted), s.copy.status, muted)
 		}
 		parts := []string{
 			muted.Render(fmt.Sprintf("%d disks · sort name %s", len(s.diskView), sortArrow(s.diskDesc))),
@@ -863,14 +934,14 @@ func (s *storage) statusLine(muted, danger lipgloss.Style) string {
 		if q := strings.TrimSpace(s.filter.Value()); q != "" {
 			parts = append(parts, muted.Render(fmt.Sprintf("filter %q", q)))
 		}
-		return strings.Join(parts, " · ")
+		return appendCopyNote(strings.Join(parts, " · "), s.copy.status, muted)
 	}
 
 	if s.fsErr != nil {
-		return errStatus(s.fsErr, s.fsLastGood, muted, danger)
+		return appendCopyNote(errStatus(s.fsErr, s.fsLastGood, muted, danger), s.copy.status, muted)
 	}
 	if !s.fsLoaded {
-		return loadingStatus(muted)
+		return appendCopyNote(loadingStatus(muted), s.copy.status, muted)
 	}
 	parts := []string{
 		muted.Render(fmt.Sprintf("%d filesystems · sort %s %s", len(s.fsView), s.fsSort, sortArrow(s.fsDesc))),
@@ -878,7 +949,7 @@ func (s *storage) statusLine(muted, danger lipgloss.Style) string {
 	if q := strings.TrimSpace(s.filter.Value()); q != "" {
 		parts = append(parts, muted.Render(fmt.Sprintf("filter %q", q)))
 	}
-	return strings.Join(parts, " · ")
+	return appendCopyNote(strings.Join(parts, " · "), s.copy.status, muted)
 }
 
 // FocusAttention lands the Storage screen on the filesystems behind a

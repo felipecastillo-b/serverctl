@@ -75,13 +75,14 @@ const accessTimeLayout = "Jan 02 15:04:05"
 
 // accessKeys holds the configurable actions of the Users screen.
 type accessKeys struct {
-	CycleView key.Binding
+	CycleView, Copy key.Binding
 }
 
 // defaultAccessKeys returns the built-in Users bindings.
 func defaultAccessKeys() accessKeys {
 	return accessKeys{
 		CycleView: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "sessions/attempts view")),
+		Copy:      key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy row")),
 	}
 }
 
@@ -90,6 +91,7 @@ func defaultAccessKeys() accessKeys {
 func (k *accessKeys) slots() map[string]*key.Binding {
 	return map[string]*key.Binding{
 		"cycle_view": &k.CycleView,
+		"copy":       &k.Copy,
 	}
 }
 
@@ -121,7 +123,7 @@ func (k *accessKeys) apply(overrides map[string]string) error {
 
 // hints returns the bindings in help-overlay order.
 func (k *accessKeys) hints() []key.Binding {
-	return []key.Binding{k.CycleView}
+	return []key.Binding{k.CycleView, k.Copy}
 }
 
 // access is the Users screen: the login sessions and recent SSH
@@ -134,6 +136,11 @@ type access struct {
 	theme    theme.Theme
 
 	keys accessKeys
+
+	// copier writes the selected row to the clipboard; tests inject a
+	// recorder and demo mode a no-op. copy is the shared transient note.
+	copier Copier
+	copy   copyNote
 
 	// The two chain intervals, one per self-armed cadence; the
 	// per-half lastGood instants are the keeps-last-good bookkeeping
@@ -195,6 +202,7 @@ func newAccess(sessions core.SessionLister, attempts core.SSHAttemptLister, th t
 		theme:            th,
 		table:            tbl,
 		keys:             keys,
+		copier:           DefaultCopier,
 		lastWidth:        -1,
 		sessionsInterval: sessionsInterval,
 		attemptsInterval: attemptsInterval,
@@ -239,6 +247,14 @@ func (s *access) columnsFor(width int) []table.Column {
 		return attemptsColumnsFor(width)
 	}
 	return sessionsColumnsFor(width)
+}
+
+// setCopier replaces the clipboard writer; All uses it to install the
+// injected copier.
+func (s *access) setCopier(copier Copier) {
+	if copier != nil {
+		s.copier = copier
+	}
 }
 
 // SetTheme restyles the screen in place after a runtime theme change.
@@ -301,6 +317,8 @@ func (s *access) Update(msg tea.Msg) (Screen, tea.Cmd) {
 			s.attemptsLastGood = time.Now()
 		}
 		s.reapply()
+	case copyClearMsg:
+		s.copy.clear(msg)
 	}
 	return s, nil
 }
@@ -333,7 +351,60 @@ func (s *access) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		s.cycleView()
 		return s, nil, true
 	}
+	if key.Matches(msg, s.keys.Copy) {
+		return s, s.copySelected(), true
+	}
 	return s.claimNav(msg)
+}
+
+// copySelected writes the cursor's row of the active view to the injected
+// clipboard as one tab-separated line of full values and arms the transient
+// note. An empty listing is a no-op.
+func (s *access) copySelected() tea.Cmd {
+	if s.view == accessAttempts {
+		idx, ok := selectedIndex(s.table.Cursor(), len(s.attemptsList))
+		if !ok {
+			return nil
+		}
+		if s.copier != nil {
+			s.copier(attemptCopyText(s.attemptsList[idx]))
+		}
+		return s.copy.arm()
+	}
+	idx, ok := selectedIndex(s.table.Cursor(), len(s.sessionsList))
+	if !ok {
+		return nil
+	}
+	if s.copier != nil {
+		s.copier(sessionCopyText(s.sessionsList[idx]))
+	}
+	return s.copy.arm()
+}
+
+// sessionCopyText renders one session row as plain text in the table's
+// column order, with the same timestamp layout as the cell.
+func sessionCopyText(sess core.UserSession) string {
+	return strings.Join([]string{
+		sess.User,
+		sess.TTY,
+		sess.From,
+		sess.LoginAt.Format(accessTimeLayout),
+	}, "\t")
+}
+
+// attemptCopyText renders one attempt row as plain text in the table's
+// column order, with the verdict spelled as the cell spells it.
+func attemptCopyText(a core.SSHAttempt) string {
+	verdict := "failed"
+	if a.Success {
+		verdict = "ok"
+	}
+	return strings.Join([]string{
+		a.Time.Format(accessTimeLayout),
+		a.User,
+		a.SourceIP,
+		verdict,
+	}, "\t")
 }
 
 // claimNav offers the key to the table's navigation bindings only;
@@ -645,10 +716,10 @@ func (s *access) View(width, height int) string {
 func (s *access) statusLine(muted, danger lipgloss.Style) string {
 	if s.view == accessAttempts {
 		if s.attemptsErr != nil {
-			return errStatus(s.attemptsErr, s.attemptsLastGood, muted, danger)
+			return appendCopyNote(errStatus(s.attemptsErr, s.attemptsLastGood, muted, danger), s.copy.status, muted)
 		}
 		if !s.attemptsLoaded {
-			return loadingStatus(muted)
+			return appendCopyNote(loadingStatus(muted), s.copy.status, muted)
 		}
 		failed := 0
 		for _, a := range s.attemptsList {
@@ -669,16 +740,16 @@ func (s *access) statusLine(muted, danger lipgloss.Style) string {
 		if len(s.attemptsList) == 0 {
 			parts = append(parts, muted.Render("no SSH attempts in journal, auth log or wtmp"))
 		}
-		return strings.Join(parts, " · ")
+		return appendCopyNote(strings.Join(parts, " · "), s.copy.status, muted)
 	}
 
 	if s.sessionsErr != nil {
-		return errStatus(s.sessionsErr, s.sessionsLastGood, muted, danger)
+		return appendCopyNote(errStatus(s.sessionsErr, s.sessionsLastGood, muted, danger), s.copy.status, muted)
 	}
 	if !s.sessionsLoaded {
-		return loadingStatus(muted)
+		return appendCopyNote(loadingStatus(muted), s.copy.status, muted)
 	}
-	return muted.Render(fmt.Sprintf("%d sessions", len(s.sessionsList)))
+	return appendCopyNote(muted.Render(fmt.Sprintf("%d sessions", len(s.sessionsList))), s.copy.status, muted)
 }
 
 // FocusAttention lands the Users screen on the attempts behind a

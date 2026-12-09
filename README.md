@@ -144,7 +144,7 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 
 - Host identity: `user@host` in the header, right-aligned and dropped cleanly on narrow terminals
 - Deterministic `--demo` mode: curated fixtures for every screen, simulated actions, and no system or audit access
-- Copy any detail or the selected log entry with `y` (OSC52; terminal and tmux support varies)
+- Copy any detail, log entry or selected table row with `y` (OSC52; terminal and tmux support varies)
 - Built-in themes: dark, light, dracula, nord and gruvbox, selected with the `theme` config key or switched at runtime from the command palette
 - Dashboard attention panel: failed units, filesystems at or above 85%, load over core capacity and recent failed SSH attempts, with `enter` jumping to the owning module
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
@@ -177,10 +177,12 @@ never reads `/proc`, `/sys`, D-Bus, the journal or local sockets, and never
 writes the audit log, so it is safe for screenshots and for exploring the TUI
 on a machine you do not want to inspect.
 
-`y` copies the open detail or the selected log entry through OSC52. tmux must
-allow clipboard passthrough (`set-clipboard on`), and terminals that ignore
-OSC52 leave the clipboard unchanged; the transient `copied` note means the
-sequence was emitted, not that the terminal accepted it.
+`y` copies the open detail, the selected log entry, or the selected row of
+any table through OSC52. A table row copies as one tab-separated line in the
+table's column order, with whole values even when the pane clips them. tmux
+must allow clipboard passthrough (`set-clipboard on`), and terminals that
+ignore OSC52 leave the clipboard unchanged; the transient `copied` note means
+the sequence was emitted, not that the terminal accepted it.
 
 ## Configuration
 
