@@ -140,7 +140,7 @@ func (k connSortKey) String() string {
 
 // networkKeys holds the configurable actions of the Network screen.
 type networkKeys struct {
-	CycleView, Filter, SortName, SortRx, SortTx, SortPort, SortState, SortLocal key.Binding
+	CycleView, Filter, SortName, SortRx, SortTx, SortPort, SortState, SortLocal, Copy key.Binding
 }
 
 // defaultNetworkKeys returns the built-in network bindings.
@@ -154,6 +154,7 @@ func defaultNetworkKeys() networkKeys {
 		SortPort:  key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "sort by port (ports)")),
 		SortState: key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "sort by state (connections)")),
 		SortLocal: key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "sort by local (connections)")),
+		Copy:      key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy row")),
 	}
 }
 
@@ -169,6 +170,7 @@ func (k *networkKeys) slots() map[string]*key.Binding {
 		"sort_port":  &k.SortPort,
 		"sort_state": &k.SortState,
 		"sort_local": &k.SortLocal,
+		"copy":       &k.Copy,
 	}
 }
 
@@ -201,7 +203,7 @@ func (k *networkKeys) apply(overrides map[string]string) error {
 // hints returns the bindings in help-overlay order.
 func (k *networkKeys) hints() []key.Binding {
 	return []key.Binding{
-		k.CycleView, k.Filter, k.SortName, k.SortRx, k.SortTx,
+		k.CycleView, k.Copy, k.Filter, k.SortName, k.SortRx, k.SortTx,
 		k.SortPort, k.SortState, k.SortLocal,
 	}
 }
@@ -217,6 +219,11 @@ type network struct {
 	tracker collectors.NetTracker
 
 	keys networkKeys
+
+	// copier writes the selected row to the clipboard; tests inject a
+	// recorder and demo mode a no-op. copy is the shared transient note.
+	copier Copier
+	copy   copyNote
 
 	// The two chain intervals, one per self-armed cadence; the three
 	// per-listing lastGood instants are the keeps-last-good
@@ -308,6 +315,7 @@ func newNetwork(net core.NetLister, socks core.SocketLister, th theme.Theme, ifa
 		table:  tbl,
 		filter: filter,
 		keys:   keys,
+		copier: DefaultCopier,
 		// Name is the natural first sort of an interface listing: a
 		// stable, predictable baseline; the rates are one keypress
 		// away and start descending (attention direction).
@@ -387,6 +395,14 @@ func (s *network) columnsFor(width int) []table.Column {
 		return connColumnsFor(width)
 	default:
 		return ifaceColumnsFor(width)
+	}
+}
+
+// setCopier replaces the clipboard writer; All uses it to install the
+// injected copier.
+func (s *network) setCopier(copier Copier) {
+	if copier != nil {
+		s.copier = copier
 	}
 }
 
@@ -474,6 +490,8 @@ func (s *network) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		if s.view != netInterfaces {
 			s.reapply()
 		}
+	case copyClearMsg:
+		s.copy.clear(msg)
 	}
 	return s, nil
 }
@@ -528,6 +546,8 @@ func (s *network) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 	case key.Matches(msg, s.keys.CycleView):
 		s.cycleView()
 		return s, nil, true
+	case key.Matches(msg, s.keys.Copy):
+		return s, s.copySelected(), true
 	case key.Matches(msg, s.keys.Filter):
 		s.filtering = true
 		s.filter.Focus()
@@ -576,6 +596,81 @@ func (s *network) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		return s, nil, true
 	}
 	return s.claimNav(msg)
+}
+
+// copySelected writes the cursor's row of the active view to the injected
+// clipboard as one tab-separated line of full values and arms the transient
+// note. An empty listing is a no-op.
+func (s *network) copySelected() tea.Cmd {
+	switch s.view {
+	case netPorts:
+		idx, ok := selectedIndex(s.table.Cursor(), len(s.portView))
+		if !ok {
+			return nil
+		}
+		if s.copier != nil {
+			s.copier(portCopyText(s.portView[idx]))
+		}
+	case netConnections:
+		idx, ok := selectedIndex(s.table.Cursor(), len(s.connView))
+		if !ok {
+			return nil
+		}
+		if s.copier != nil {
+			s.copier(connCopyText(s.connView[idx]))
+		}
+	default:
+		idx, ok := selectedIndex(s.table.Cursor(), len(s.ifaceView))
+		if !ok {
+			return nil
+		}
+		if s.copier != nil {
+			s.copier(ifaceCopyText(s.ifaceView[idx]))
+		}
+	}
+	return s.copy.arm()
+}
+
+// ifaceCopyText renders one interface row as plain text in the table's
+// column order, keeping addresses whole instead of clipped.
+func ifaceCopyText(ifi core.NetworkInterface) string {
+	state := "down"
+	if ifi.Up {
+		state = "up"
+	}
+	return strings.Join([]string{
+		ifi.Name,
+		state,
+		strings.Join(ifi.Addrs, ","),
+		format.Bytes(ifi.Rx),
+		format.Bytes(ifi.Tx),
+		rateCell(ifi.RxRate),
+		rateCell(ifi.TxRate),
+	}, "\t")
+}
+
+// portCopyText renders one listener row as plain text in the table's column
+// order, with the same resolved-owner "-" convention as the table.
+func portCopyText(p core.ListenPort) string {
+	pid, process := "-", "-"
+	if p.PID > 0 {
+		pid = strconv.Itoa(p.PID)
+		process = p.Process
+	}
+	return strings.Join([]string{
+		p.Proto, sockAddr(p.Addr), strconv.Itoa(int(p.Port)), pid, process,
+	}, "\t")
+}
+
+// connCopyText renders one connection row as plain text in the table's
+// column order, with bracketed IPv6 endpoints like the table cells.
+func connCopyText(c core.Connection) string {
+	return strings.Join([]string{
+		c.Proto,
+		sockEndpoint(c.LocalAddr, c.LocalPort),
+		sockEndpoint(c.RemoteAddr, c.RemotePort),
+		c.State,
+	}, "\t")
 }
 
 // claimNav offers the key to the table's navigation bindings only;
@@ -1234,14 +1329,14 @@ func (s *network) statusLine(muted, danger lipgloss.Style) string {
 	}
 
 	if err != nil {
-		return errStatus(err, lastGood, muted, danger)
+		return appendCopyNote(errStatus(err, lastGood, muted, danger), s.copy.status, muted)
 	}
 	if !loaded {
-		return loadingStatus(muted)
+		return appendCopyNote(loadingStatus(muted), s.copy.status, muted)
 	}
 	parts := []string{muted.Render(summary)}
 	if q := strings.TrimSpace(s.filter.Value()); q != "" {
 		parts = append(parts, muted.Render(fmt.Sprintf("filter %q", q)))
 	}
-	return strings.Join(parts, " · ")
+	return appendCopyNote(strings.Join(parts, " · "), s.copy.status, muted)
 }
