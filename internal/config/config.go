@@ -32,6 +32,29 @@ func ThemeNames() []string {
 // DefaultRefreshSeconds is how often screens refresh their data by default.
 const DefaultRefreshSeconds = 2
 
+// ClipboardFallback values. The empty string (the default) keeps OSC52 as
+// the only clipboard path; the other values prefer a local tool first and
+// fall back to OSC52 when it is missing or fails.
+const (
+	ClipboardFallbackOSC52  = "osc52"
+	ClipboardFallbackAuto   = "auto"
+	ClipboardFallbackWlCopy = "wl-copy"
+	ClipboardFallbackXclip  = "xclip"
+	ClipboardFallbackXsel   = "xsel"
+)
+
+// ClipboardFallbackNames returns every accepted ClipboardFallback value in
+// the order the error message lists them.
+func ClipboardFallbackNames() []string {
+	return []string{
+		ClipboardFallbackOSC52,
+		ClipboardFallbackAuto,
+		ClipboardFallbackWlCopy,
+		ClipboardFallbackXclip,
+		ClipboardFallbackXsel,
+	}
+}
+
 // The interval keys of the `intervals` section: one per self-ticked
 // collection chain of ARCHITECTURE.md §3. The dotted names spell the
 // two-chain screens, Network and Users.
@@ -65,6 +88,10 @@ type Config struct {
 	// key overrides only its own chain (unlike Keys, which replaces
 	// the whole map).
 	Intervals map[string]int `yaml:"intervals"`
+	// ClipboardFallback prefers a local clipboard tool (auto, wl-copy,
+	// xclip or xsel) before OSC52. Empty and "osc52" mean OSC52 only;
+	// empty is the default.
+	ClipboardFallback string `yaml:"clipboard_fallback"`
 }
 
 // Default returns the built-in configuration used when no config file exists.
@@ -146,6 +173,9 @@ func Load(path string) (Config, error) {
 	if file.ScreenKeys != nil {
 		cfg.ScreenKeys = file.ScreenKeys
 	}
+	if file.ClipboardFallback != "" {
+		cfg.ClipboardFallback = file.ClipboardFallback
+	}
 	// Intervals merge per key, deliberately unlike the wholesale Keys
 	// replace above: a set key overrides only its chain and absent keys
 	// keep their defaults, so a partial intervals section never resets
@@ -168,6 +198,9 @@ func (c Config) validate() error {
 	}
 	if c.RefreshSeconds < 1 {
 		return fmt.Errorf("refresh_seconds must be at least 1, got %d", c.RefreshSeconds)
+	}
+	if err := c.validateClipboardFallback(); err != nil {
+		return err
 	}
 	if err := c.validateIntervals(); err != nil {
 		return err
@@ -196,6 +229,22 @@ func (c Config) validateScreenKeys() error {
 				return fmt.Errorf("screen_keys.%s.%s has an empty key", screen, action)
 			}
 		}
+	}
+	return nil
+}
+
+// validateClipboardFallback rejects an unknown fallback tool instead of
+// silently ignoring the typo: the setting only takes effect when the tool
+// exists, so a misspelt name would otherwise look like a broken clipboard.
+// The empty value is the default and means OSC52 only.
+func (c Config) validateClipboardFallback() error {
+	if c.ClipboardFallback == "" {
+		return nil
+	}
+	names := ClipboardFallbackNames()
+	if !slices.Contains(names, c.ClipboardFallback) {
+		return fmt.Errorf("clipboard_fallback must be one of: %s, got %q",
+			strings.Join(names, ", "), c.ClipboardFallback)
 	}
 	return nil
 }

@@ -144,8 +144,24 @@ Over SSH the sequence has to survive the terminal chain: the local terminal
 must support OSC52 and the remote side must emit it. `serverctl doctor` warns
 when `TERM` is unset or `dumb`, and when tmux reports `set-clipboard off`.
 
-There is no `wl-copy`/`xclip`/`xsel` fallback in this release. It is planned as
-A7 in the [roadmap](../ROADMAP.md), not available now.
+If serverctl runs on the same machine as your desktop session, opt into a
+local clipboard tool instead:
+
+```yaml
+clipboard_fallback: auto   # auto | wl-copy | xclip | xsel; empty/osc52 = OSC52 only
+```
+
+`auto` tries each tool found in the order `wl-copy`, `xclip`, `xsel` until one
+succeeds; the text goes to the tool on stdin, and when every candidate is
+missing or fails serverctl still emits OSC52. Two limits matter:
+
+- The fallback runs on the machine where serverctl runs. Over SSH to a
+  headless server it writes to the server's clipboard, not your laptop's, so
+  it cannot repair a broken OSC52 path there; fix the terminal or tmux side.
+- The configured tool is resolved from `PATH` and executed with your
+  privileges. Enable the fallback only on hosts you trust. X11 clipboard
+  contents are readable by other local GUI clients, and clipboard managers
+  may persist a history on disk.
 
 ## Theme and terminal compatibility
 
@@ -195,7 +211,7 @@ explicit "not supported" statement for each area.
 | Services | Unit mutations over SSH usually fail (polkit) | Grant the polkit rule above or use `sudo systemctl` |
 | Logs | Journal visibility depends on groups | Join `systemd-journal` (or `adm`) and re-login |
 | Containers | Local Docker/Podman socket only; no lifecycle actions or detail views | Start the local socket; use `docker`/`podman` for actions |
-| Clipboard | OSC52 may be dropped by the terminal or tmux | `set -g set-clipboard on`; no fallback yet (A7) |
+| Clipboard | OSC52 may be dropped by the terminal or tmux | `set -g set-clipboard on`; optional local `clipboard_fallback` (`wl-copy`/`xclip`/`xsel`) |
 | Terminal | No `NO_COLOR`/ASCII mode | Not available yet (A8); use a color terminal |
 | Sensors | Temperature only; chips outside the tier table render sorted last | Extend the tier table as hardware appears |
 | Sensors | No fan/voltage/current readings | Not planned; use vendor tooling |
