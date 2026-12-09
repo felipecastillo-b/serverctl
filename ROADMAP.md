@@ -1,9 +1,9 @@
 # serverctl Roadmap
 
-**Current release: [v0.21.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.21.0) (2026-12-09).**
+**Current release: [v0.22.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.22.0) (2026-12-09).**
 
 serverctl is a local-first, single-binary TUI for Linux server administration
-and monitoring over SSH. Every milestone through v0.21.0 is shipped; per-release
+and monitoring over SSH. Every milestone through v0.22.0 is shipped; per-release
 details live in [GitHub Releases](https://github.com/felipecastillo-b/serverctl/releases).
 This document stays forward-looking: the active queue is **A — adoption and
 first users**, followed by **B — product depth** and **C — quality and
@@ -24,7 +24,7 @@ robustness** once A is complete.
 ### Release policy (0.x)
 
 - Bug-fix-only batches tag patch releases: `v0.18.1`, `v0.18.2`, ...
-- The first new feature or visible change bumps MINOR: `v0.21.0`.
+- The first new feature or visible change bumps MINOR: `v0.22.0`.
 - Docs-only changes ride along with the next release and do not need a tag.
 - Tags are annotated (`serverctl vX.Y.Z — summary`); the release workflow
   publishes automatically on tag push.
@@ -39,21 +39,24 @@ queue is GitHub issues.
 
 ## 2. Current state
 
-**v0.21.0** ships the full single-host surface: Dashboard, Processes, Services,
+**v0.22.0** ships the full single-host surface: Dashboard, Processes, Services,
 Logs, Storage, Network, Packages, Users and Containers, under a command palette,
 five themes, a screen stack with detail views, keyboard/mouse parity, guarded
-actions with confirmation and audit, deterministic `--demo` data, OSC52 copy,
-and `serverctl doctor`: read-only PASS/WARN/FAIL first-run diagnostics for
-systemd/D-Bus, journal access, container sockets, sensors, package detection,
-config, terminal clipboard support and the Linux/glibc floor, each with the
-exact fix. `serverctl --version` now reports the release, commit, build date
-and Go version, so a bug report carries its own build identity.
+actions with confirmation and audit, deterministic `--demo` data, `y` copy for
+details, log entries and every table row, an opt-in local clipboard fallback
+(`clipboard_fallback`: `auto`, `wl-copy`, `xclip`, `xsel`) that keeps OSC52 as
+the default, and `serverctl doctor`: read-only PASS/WARN/FAIL first-run
+diagnostics for systemd/D-Bus, journal access, container sockets, sensors,
+package detection, config, terminal clipboard support and the Linux/glibc
+floor, each with the exact fix. `serverctl --version` reports the release,
+commit, build date and Go version, so a bug report carries its own build
+identity.
 
 Distribution now starts with a checksum-verifying one-line installer, and every
 release carries amd64/arm64 `.deb` and `.rpm` assets alongside the tarballs and
 checksums. Packages are release assets, not apt/dnf repositories; AUR
 publication remains blocked (§3). The engineering baseline is green: build, vet,
-lint, tests, race detector and coverage run in CI, and the suite is at 87.5%
+lint, tests, race detector and coverage run in CI, and the suite is at 87.9%
 statement coverage. Per-release history lives in GitHub Releases, not here.
 
 ## 3. Known limitations
@@ -82,31 +85,13 @@ issue labeled `bug`.
 
 ## 4. Next queue: A — Adoption and first users
 
-A is the only active queue. A1 shipped in v0.19.0, A2 in v0.20.0 and A3–A6 in
-v0.21.0. A7–A8 are post-launch polish unless there is spare capacity before
+A is the only active queue. A1 shipped in v0.19.0, A2 in v0.20.0 and A3–A7 in
+v0.22.0. A8 is post-launch polish unless there is spare capacity before
 launch. Each item becomes a GitHub Issue before implementation.
 
-**Start order:** A7 → A8 after the first user feedback.
+**Start order:** A8 after the first user feedback.
 
-**Tracking issues:** A7 [#139](https://github.com/felipecastillo-b/serverctl/issues/139),
-A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140).
-
-### A7 — Copy selected table row and clipboard fallback
-
-**Type:** feature/UX · **Impact:** medium · **Effort:** S/M
-
-`y` currently copies details and log entries; users expect it to copy the
-selected table row too. OSC52 also fails in some terminals and tmux setups.
-
-Scope:
-
-- `y` on the selected row of every table, with the same transient feedback.
-- Optional clipboard fallback (`wl-copy`, `xclip`, `xsel`) behind config; no
-  new Go dependency; keep the injected copier for tests.
-- Document the fallback and the security tradeoff.
-
-Done when: row copy works on all table screens; the fallback is opt-in and
-tested.
+**Tracking issues:** A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140).
 
 ### A8 — Themes and accessibility
 
