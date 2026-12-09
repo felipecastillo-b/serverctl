@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -163,7 +165,9 @@ func TestRunTUIPrintsVersion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	if got, want := out.String(), "serverctl "+version+"\n"; got != want {
+	want := fmt.Sprintf("serverctl %s (commit %s, built %s, %s)\n",
+		version, commit, buildDate, runtime.Version())
+	if got := out.String(); got != want {
 		t.Errorf("stdout = %q, want %q", got, want)
 	}
 }
