@@ -27,11 +27,10 @@ type Detail struct {
 	offset    int
 
 	// copier writes the rendered detail to the clipboard; tests inject a
-	// recorder. copyStatus is the transient "copied" note and copySeq
-	// keeps an older timer from clearing a newer note.
-	copier     Copier
-	copyStatus string
-	copySeq    int
+	// recorder. copy is the transient "copied" note shared by every
+	// copying screen.
+	copier Copier
+	copy   copyNote
 }
 
 // NewDetail builds a static detail screen from the title shown in the
@@ -56,8 +55,8 @@ func (d *Detail) Init() tea.Cmd { return nil }
 // Update handles only the transient copy note: a detail otherwise holds no
 // state of its own.
 func (d *Detail) Update(msg tea.Msg) (Screen, tea.Cmd) {
-	if clear, ok := msg.(copyClearMsg); ok && clear.seq == d.copySeq {
-		d.copyStatus = ""
+	if clear, ok := msg.(copyClearMsg); ok {
+		d.copy.clear(clear)
 	}
 	return d, nil
 }
@@ -103,9 +102,7 @@ func (d *Detail) copyRendered() tea.Cmd {
 	if d.copier != nil {
 		d.copier(text)
 	}
-	d.copySeq++
-	d.copyStatus = "copied"
-	return copyFeedbackCmd(d.copySeq)
+	return d.copy.arm()
 }
 
 // UpdateMouse scrolls one row per wheel notch inside the detail pane. Events
@@ -190,7 +187,7 @@ func (d *Detail) View(width, height int) string {
 	}
 
 	body := height
-	showStatus := (len(d.wrapped) > height || d.copyStatus != "") && height > 1
+	showStatus := (len(d.wrapped) > height || d.copy.status != "") && height > 1
 	if showStatus {
 		body = height - 1
 	}
@@ -214,8 +211,8 @@ func (d *Detail) statusLine(overflow bool, end int) string {
 	if overflow {
 		parts = append(parts, fmt.Sprintf("lines %d-%d of %d", d.offset+1, end, len(d.wrapped)))
 	}
-	if d.copyStatus != "" {
-		parts = append(parts, d.copyStatus)
+	if d.copy.status != "" {
+		parts = append(parts, d.copy.status)
 	}
 	if overflow {
 		parts = append(parts, "↑/↓ scroll")

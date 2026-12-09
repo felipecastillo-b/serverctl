@@ -53,7 +53,7 @@ const (
 
 // containerKeys holds the configurable actions of the Containers screen.
 type containerKeys struct {
-	Filter, SortName, SortState, SortImage, SortUptime, ClearFilter key.Binding
+	Filter, SortName, SortState, SortImage, SortUptime, ClearFilter, Copy key.Binding
 }
 
 // defaultContainersKeys returns the built-in containers bindings.
@@ -65,6 +65,7 @@ func defaultContainersKeys() containerKeys {
 		SortImage:   key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "sort by image")),
 		SortUptime:  key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "sort by uptime")),
 		ClearFilter: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter")),
+		Copy:        key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy row")),
 	}
 }
 
@@ -78,6 +79,7 @@ func (k *containerKeys) slots() map[string]*key.Binding {
 		"sort_image":   &k.SortImage,
 		"sort_uptime":  &k.SortUptime,
 		"clear_filter": &k.ClearFilter,
+		"copy":         &k.Copy,
 	}
 }
 
@@ -110,7 +112,7 @@ func (k *containerKeys) apply(overrides map[string]string) error {
 // hints returns the bindings in help-overlay order.
 func (k *containerKeys) hints() []key.Binding {
 	return []key.Binding{
-		k.SortName, k.SortState, k.SortImage, k.SortUptime, k.Filter, k.ClearFilter,
+		k.Copy, k.SortName, k.SortState, k.SortImage, k.SortUptime, k.Filter, k.ClearFilter,
 	}
 }
 
@@ -127,6 +129,11 @@ type containers struct {
 	theme  theme.Theme
 
 	keys containerKeys
+
+	// copier writes the selected row to the clipboard; tests inject a
+	// recorder and demo mode a no-op. copy is the shared transient note.
+	copier Copier
+	copy   copyNote
 
 	// interval is the screen's own refresh cadence; lastGood is the
 	// instant of its last successful round, the keeps-last-good
@@ -195,6 +202,7 @@ func newContainers(lister core.ContainerLister, th theme.Theme, interval time.Du
 		table:  tbl,
 		filter: filter,
 		keys:   keys,
+		copier: DefaultCopier,
 		// Name ascending is the natural first sort of a container
 		// listing: the row an operator looks for is the one they
 		// named, not the one with the most CPU or age.
@@ -221,6 +229,14 @@ func containerColumnsFor(width int) []table.Column {
 		{Title: "STATE", Width: 12},
 		{Title: "IMAGE", Width: 24},
 		{Title: "UPTIME", Width: 10},
+	}
+}
+
+// setCopier replaces the clipboard writer; All uses it to install the
+// injected copier.
+func (s *containers) setCopier(copier Copier) {
+	if copier != nil {
+		s.copier = copier
 	}
 }
 
@@ -268,6 +284,8 @@ func (s *containers) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		s.lastGood = s.now()
 		s.err = nil
 		s.reapply()
+	case copyClearMsg:
+		s.copy.clear(msg)
 	}
 	return s, nil
 }
@@ -307,6 +325,8 @@ func (s *containers) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		s.filtering = true
 		s.filter.Focus()
 		return s, nil, true
+	case key.Matches(msg, s.keys.Copy):
+		return s, s.copySelected(), true
 	case key.Matches(msg, s.keys.SortName):
 		s.applySort(containerSortName)
 	case key.Matches(msg, s.keys.SortState):
@@ -325,6 +345,31 @@ func (s *containers) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 		return s.claimNav(msg)
 	}
 	return s, nil, true
+}
+
+// copySelected writes the cursor's row to the injected clipboard as one
+// tab-separated line of full values and arms the transient note. An empty
+// listing is a no-op.
+func (s *containers) copySelected() tea.Cmd {
+	idx, ok := selectedIndex(s.table.Cursor(), len(s.view))
+	if !ok {
+		return nil
+	}
+	if s.copier != nil {
+		s.copier(containerCopyText(s.view[idx], s.now()))
+	}
+	return s.copy.arm()
+}
+
+// containerCopyText renders one container row as plain text in the table's
+// column order, with the same uptime derivation as the cell.
+func containerCopyText(c core.Container, now time.Time) string {
+	return strings.Join([]string{
+		c.Name,
+		c.State,
+		c.Image,
+		containerUptime(c, now),
+	}, "\t")
 }
 
 // claimNav offers the key to the table's navigation bindings only;
@@ -536,10 +581,10 @@ func (s *containers) View(width, height int) string {
 // collector named one, the active sort and the active filter.
 func (s *containers) statusLine(muted, danger lipgloss.Style) string {
 	if s.err != nil {
-		return errStatus(s.err, s.lastGood, muted, danger)
+		return appendCopyNote(errStatus(s.err, s.lastGood, muted, danger), s.copy.status, muted)
 	}
 	if !s.loaded {
-		return loadingStatus(muted)
+		return appendCopyNote(loadingStatus(muted), s.copy.status, muted)
 	}
 
 	running := 0
@@ -560,5 +605,5 @@ func (s *containers) statusLine(muted, danger lipgloss.Style) string {
 	if q := strings.TrimSpace(s.filter.Value()); q != "" {
 		parts = append(parts, muted.Render(fmt.Sprintf("filter %q", q)))
 	}
-	return strings.Join(parts, " · ")
+	return appendCopyNote(strings.Join(parts, " · "), s.copy.status, muted)
 }
