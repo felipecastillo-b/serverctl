@@ -115,7 +115,7 @@ Full comparison and when each tool is the better choice:
 | **Debian/Ubuntu package** | `sudo apt install ./serverctl_<version>_amd64.deb` | Release asset, not an apt repository; unsigned and no automatic updates. arm64 uses `serverctl_<version>_arm64.deb`. |
 | **Fedora package** | `sudo dnf install ./serverctl-<version>-1.x86_64.rpm` | Release asset, not a dnf repository; unsigned and no automatic updates. aarch64 uses `...-1.aarch64.rpm`. |
 | **From source** | `git clone https://github.com/felipecastillo-b/serverctl.git && cd serverctl && make build` | Go 1.26.11+ and the systemd headers: `systemd-libs` on Arch, `libsystemd-dev` on Debian/Ubuntu. |
-| **Arch Linux** | Use the one-line installer or the manual tarball | The AUR package is not published: registrations are disabled and the PKGBUILD is parked in `packaging/aur/`; `makepkg` is not a supported path. |
+| **Arch Linux** | Use the one-line installer or the manual tarball | The AUR package is not published: registrations are disabled and the PKGBUILD is parked at v0.2.0 metadata in `packaging/aur/`; `makepkg` is not a supported path. |
 
 The one-line installer is a shell script; review it first if you prefer:
 
