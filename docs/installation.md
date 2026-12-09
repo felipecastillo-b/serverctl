@@ -95,9 +95,9 @@ repository, and does not update automatically.
 ## Arch Linux
 
 The AUR package is not published: AUR registrations are disabled and the
-`packaging/aur/PKGBUILD` is parked. `makepkg` is not a supported path because the
-parked PKGBUILD deliberately carries an invalid checksum. Use the one-line
-installer or the manual tarball instead.
+`packaging/aur/PKGBUILD` is parked, frozen at v0.2.0 metadata. `makepkg` is not
+a supported path because the parked PKGBUILD deliberately carries an invalid
+checksum. Use the one-line installer or the manual tarball instead.
 
 ## From source
 
