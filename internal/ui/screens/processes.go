@@ -56,7 +56,7 @@ func (s sortKey) String() string {
 
 // processKeys holds the configurable actions of the processes screen.
 type processKeys struct {
-	Enter, Term, Kill, SortCPU, SortMem, SortPID, SortName, Filter key.Binding
+	Enter, Term, Kill, SortCPU, SortMem, SortPID, SortName, Filter, Copy key.Binding
 }
 
 // defaultProcessKeys returns the built-in processes bindings.
@@ -70,6 +70,7 @@ func defaultProcessKeys() processKeys {
 		SortPID:  key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "sort by pid")),
 		SortName: key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "sort by name")),
 		Filter:   key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
+		Copy:     key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy row")),
 	}
 }
 
@@ -85,6 +86,7 @@ func (k *processKeys) slots() map[string]*key.Binding {
 		"sort_pid":  &k.SortPID,
 		"sort_name": &k.SortName,
 		"filter":    &k.Filter,
+		"copy":      &k.Copy,
 	}
 }
 
@@ -117,7 +119,7 @@ func (k *processKeys) apply(overrides map[string]string) error {
 // hints returns the bindings in help-overlay order.
 func (k *processKeys) hints() []key.Binding {
 	return []key.Binding{
-		k.Enter, k.Term, k.Kill, k.SortCPU, k.SortMem, k.SortPID, k.SortName, k.Filter,
+		k.Enter, k.Copy, k.Term, k.Kill, k.SortCPU, k.SortMem, k.SortPID, k.SortName, k.Filter,
 	}
 }
 
@@ -132,6 +134,11 @@ type processes struct {
 	audit   AuditRecorder
 	tracker collectors.ProcessTracker
 	keys    processKeys
+
+	// copier writes the selected row to the clipboard; tests inject a
+	// recorder and demo mode a no-op. copy is the shared transient note.
+	copier Copier
+	copy   copyNote
 
 	procs []core.Process // last collected listing, CpuPct filled
 	view  []core.Process // sorted and filtered slice backing the table
@@ -200,6 +207,7 @@ func newProcesses(sys ProcessSource, th theme.Theme, sender SignalSender,
 		table:  tbl,
 		filter: filter,
 		keys:   keys,
+		copier: DefaultCopier,
 		// CPU is the natural first sort of a process monitor, best first.
 		sortKey:   sortCPU,
 		desc:      true,
@@ -211,6 +219,14 @@ func newProcesses(sys ProcessSource, th theme.Theme, sender SignalSender,
 func (p *processes) setAudit(audit AuditRecorder) {
 	if audit != nil {
 		p.audit = audit
+	}
+}
+
+// setCopier replaces the clipboard writer; All uses it to install the
+// injected copier.
+func (p *processes) setCopier(copier Copier) {
+	if copier != nil {
+		p.copier = copier
 	}
 }
 
@@ -308,6 +324,8 @@ func (p *processes) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		default:
 			p.status = fmt.Sprintf("%s sent to pid %d", msg.Signal, msg.PID)
 		}
+	case copyClearMsg:
+		p.copy.clear(msg)
 	}
 	return p, nil
 }
@@ -356,6 +374,8 @@ func (p *processes) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 	switch {
 	case key.Matches(msg, p.keys.Enter):
 		return p, p.openDetail(), true
+	case key.Matches(msg, p.keys.Copy):
+		return p, p.copySelected(), true
 	case key.Matches(msg, p.keys.Filter):
 		p.filtering = true
 		p.filter.Focus()
@@ -474,6 +494,34 @@ func (p *processes) requestSignal(sig actions.ProcessSignal) tea.Cmd {
 	p.modalName = row.Name
 	p.status = ""
 	return nil
+}
+
+// copySelected writes the cursor's row to the injected clipboard as one
+// tab-separated line of full values and arms the transient note. An empty
+// listing is a no-op: there is nothing to copy and no feedback to show.
+func (p *processes) copySelected() tea.Cmd {
+	idx, ok := selectedIndex(p.table.Cursor(), len(p.view))
+	if !ok {
+		return nil
+	}
+	if p.copier != nil {
+		p.copier(processCopyText(p.view[idx], p.now()))
+	}
+	return p.copy.arm()
+}
+
+// processCopyText renders one process row as plain text in the table's
+// column order. Values keep full fidelity: no display padding and no
+// ellipsis clipping, so a narrow terminal never truncates the clipboard.
+func processCopyText(proc core.Process, now time.Time) string {
+	return strings.Join([]string{
+		fmt.Sprintf("%.1f", proc.CpuPct),
+		format.Bytes(proc.RSS),
+		proc.User,
+		startAt(proc.StartTime, now),
+		strconv.Itoa(proc.PID),
+		proc.Name,
+	}, "\t")
 }
 
 // openDetail emits the static detail for the cursor's process.
@@ -785,10 +833,10 @@ func (p *processes) emptyMessage() string {
 // tones so they read at a glance amid the muted summary.
 func (p *processes) statusLine(muted, danger lipgloss.Style) string {
 	if p.collectErr != nil {
-		return errStatus(p.collectErr, p.lastGood, muted, danger)
+		return appendCopyNote(errStatus(p.collectErr, p.lastGood, muted, danger), p.copy.status, muted)
 	}
 	if !p.loaded {
-		return loadingStatus(muted)
+		return appendCopyNote(loadingStatus(muted), p.copy.status, muted)
 	}
 	sortTone := lipgloss.NewStyle().Foreground(p.theme.Secondary)
 	filterTone := lipgloss.NewStyle().Foreground(p.theme.Accent)
@@ -802,7 +850,7 @@ func (p *processes) statusLine(muted, danger lipgloss.Style) string {
 	if p.status != "" {
 		parts = append(parts, muted.Render(p.status))
 	}
-	return strings.Join(parts, " · ")
+	return appendCopyNote(strings.Join(parts, " · "), p.copy.status, muted)
 }
 
 func sortArrow(desc bool) string {

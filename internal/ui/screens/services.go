@@ -97,7 +97,7 @@ func (k unitSortKey) String() string {
 
 // servicesKeys holds the configurable actions of the services screen.
 type servicesKeys struct {
-	Enter, Filter, Start, Stop, Restart, SortName, SortActive key.Binding
+	Enter, Filter, Start, Stop, Restart, SortName, SortActive, Copy key.Binding
 }
 
 // defaultServicesKeys returns the built-in services bindings.
@@ -110,6 +110,7 @@ func defaultServicesKeys() servicesKeys {
 		Restart:    key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
 		SortName:   key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "sort by name")),
 		SortActive: key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "sort by state")),
+		Copy:       key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "copy row")),
 	}
 }
 
@@ -124,6 +125,7 @@ func (k *servicesKeys) slots() map[string]*key.Binding {
 		"restart":     &k.Restart,
 		"sort_name":   &k.SortName,
 		"sort_active": &k.SortActive,
+		"copy":        &k.Copy,
 	}
 }
 
@@ -156,7 +158,7 @@ func (k *servicesKeys) apply(overrides map[string]string) error {
 // hints returns the bindings in help-overlay order.
 func (k *servicesKeys) hints() []key.Binding {
 	return []key.Binding{
-		k.Enter, k.Start, k.Stop, k.Restart, k.SortName, k.SortActive, k.Filter,
+		k.Enter, k.Copy, k.Start, k.Stop, k.Restart, k.SortName, k.SortActive, k.Filter,
 	}
 }
 
@@ -171,6 +173,11 @@ type services struct {
 	audit AuditRecorder
 
 	keys servicesKeys
+
+	// copier writes the selected row to the clipboard; tests inject a
+	// recorder and demo mode a no-op. copy is the shared transient note.
+	copier Copier
+	copy   copyNote
 
 	// interval is the screen's own refresh cadence; lastGood is the
 	// instant of its last successful round, the keeps-last-good
@@ -243,6 +250,7 @@ func newServices(lister core.UnitLister, th theme.Theme, manager core.UnitManage
 		table:   tbl,
 		filter:  filter,
 		keys:    keys,
+		copier:  DefaultCopier,
 		// The attention ladder is the natural first sort of a unit
 		// monitor: failures first (ARCHITECTURE.md §3).
 		sortKey:   unitSortActive,
@@ -255,6 +263,14 @@ func newServices(lister core.UnitLister, th theme.Theme, manager core.UnitManage
 func (s *services) setAudit(audit AuditRecorder) {
 	if audit != nil {
 		s.audit = audit
+	}
+}
+
+// setCopier replaces the clipboard writer; All uses it to install the
+// injected copier.
+func (s *services) setCopier(copier Copier) {
+	if copier != nil {
+		s.copier = copier
 	}
 }
 
@@ -341,6 +357,8 @@ func (s *services) Update(msg tea.Msg) (Screen, tea.Cmd) {
 		default:
 			s.status = fmt.Sprintf("%s %s", msg.Action.past(), msg.Unit)
 		}
+	case copyClearMsg:
+		s.copy.clear(msg)
 	}
 	return s, nil
 }
@@ -400,6 +418,8 @@ func (s *services) UpdateKey(msg tea.KeyMsg) (Screen, tea.Cmd, bool) {
 	switch {
 	case key.Matches(msg, s.keys.Enter):
 		return s, s.openDetail(), true
+	case key.Matches(msg, s.keys.Copy):
+		return s, s.copySelected(), true
 	case key.Matches(msg, s.keys.Filter):
 		s.filtering = true
 		s.filter.Focus()
@@ -499,6 +519,28 @@ func (s *services) scrollRows(delta int) {
 	} else {
 		s.table.MoveUp(-delta)
 	}
+}
+
+// copySelected writes the cursor's row to the injected clipboard as one
+// tab-separated line of full values and arms the transient note. An empty
+// listing is a no-op.
+func (s *services) copySelected() tea.Cmd {
+	idx, ok := selectedIndex(s.table.Cursor(), len(s.view))
+	if !ok {
+		return nil
+	}
+	if s.copier != nil {
+		s.copier(serviceCopyText(s.view[idx]))
+	}
+	return s.copy.arm()
+}
+
+// serviceCopyText renders one unit row as plain text in the table's column
+// order, keeping descriptions whole instead of clipped to the pane width.
+func serviceCopyText(unit core.Service) string {
+	return strings.Join([]string{
+		unit.Name, unit.Active, unit.Sub, unit.FileState, unit.Description,
+	}, "\t")
 }
 
 // openDetail emits the static detail for the cursor's unit.
@@ -843,10 +885,10 @@ func (s *services) View(width, height int) string {
 // a glance amid the muted context.
 func (s *services) statusLine(muted, danger lipgloss.Style) string {
 	if s.collectErr != nil {
-		return errStatus(s.collectErr, s.lastGood, muted, danger)
+		return appendCopyNote(errStatus(s.collectErr, s.lastGood, muted, danger), s.copy.status, muted)
 	}
 	if !s.loaded {
-		return loadingStatus(muted)
+		return appendCopyNote(loadingStatus(muted), s.copy.status, muted)
 	}
 	sortTone := lipgloss.NewStyle().Foreground(s.theme.Secondary)
 	filterTone := lipgloss.NewStyle().Foreground(s.theme.Accent)
@@ -873,7 +915,7 @@ func (s *services) statusLine(muted, danger lipgloss.Style) string {
 	if s.status != "" {
 		parts = append(parts, muted.Render(s.status))
 	}
-	return strings.Join(parts, " · ")
+	return appendCopyNote(strings.Join(parts, " · "), s.copy.status, muted)
 }
 
 // FocusAttention lands the Services screen on the failed units behind a

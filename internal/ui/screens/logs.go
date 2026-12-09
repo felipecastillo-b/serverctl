@@ -173,11 +173,10 @@ type logs struct {
 	cursor string // newest consumed journal cursor, "" until one lands
 
 	// copier writes one selected entry to the clipboard; tests inject a
-	// recorder. copyStatus is the transient "copied" note and copySeq
-	// keeps an older timer from clearing a newer note.
-	copier     Copier
-	copyStatus string
-	copySeq    int
+	// recorder. copy is the transient "copied" note shared by every
+	// copying screen.
+	copier Copier
+	copy   copyNote
 
 	loaded     bool
 	collectErr error
@@ -304,9 +303,7 @@ func (s *logs) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	case logsTickMsg:
 		return s, tea.Batch(s.followUp(), s.tick())
 	case copyClearMsg:
-		if msg.seq == s.copySeq {
-			s.copyStatus = ""
-		}
+		s.copy.clear(msg)
 	case entriesMsg:
 		if msg.err != nil {
 			s.collectErr = msg.err
@@ -524,9 +521,7 @@ func (s *logs) copySelected() tea.Cmd {
 	if s.copier != nil {
 		s.copier(s.plain[s.selected])
 	}
-	s.copySeq++
-	s.copyStatus = "copied"
-	return copyFeedbackCmd(s.copySeq)
+	return s.copy.arm()
 }
 
 // entryDetail emits the static detail for one entry. The message keeps its
@@ -813,8 +808,8 @@ func (s *logs) statusLine(muted, danger lipgloss.Style) string {
 			parts = append(parts, fmt.Sprintf("no entries match %q", q))
 		}
 	}
-	if s.copyStatus != "" {
-		parts = append(parts, s.copyStatus)
+	if s.copy.status != "" {
+		parts = append(parts, s.copy.status)
 	}
 	if len(s.entries) == 0 {
 		parts = append(parts, "no entries — system-wide journal needs systemd-journal group membership")

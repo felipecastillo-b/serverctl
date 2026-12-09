@@ -270,9 +270,7 @@ func All(th theme.Theme, src Sources, cad Cadences,
 			out[i] = services
 		case Logs:
 			// src.Journal is collectors.System over sdjournal (m4c).
-			logs := newLogs(src.Journal, th, cad.Logs, screenKeys["logs"])
-			logs.setCopier(src.Copy)
-			out[i] = logs
+			out[i] = newLogs(src.Journal, th, cad.Logs, screenKeys["logs"])
 		case Storage:
 			// src.Storage is collectors.System over /proc/mounts,
 			// statfs and /proc/diskstats (m5a).
@@ -302,8 +300,18 @@ func All(th theme.Theme, src Sources, cad Cadences,
 		default:
 			out[i] = s
 		}
+		installCopier(out[i], src.Copy)
 	}
 	return out
+}
+
+// installCopier hands the source bundle's clipboard writer to a screen
+// that copies. Screens without a clipboard surface ignore it, so the loop
+// in All stays uniform.
+func installCopier(s Screen, copier Copier) {
+	if setter, ok := s.(interface{ setCopier(Copier) }); ok {
+		setter.setCopier(copier)
+	}
 }
 
 // IDs returns the registered screen IDs in sidebar order, matching All().

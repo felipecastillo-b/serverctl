@@ -26,7 +26,7 @@ func TestDetailCopySendsRenderedText(t *testing.T) {
 		t.Errorf("copy must render transient feedback:\n%s", view)
 	}
 
-	d.Update(copyClearMsg{seq: d.copySeq})
+	d.Update(copyClearMsg{seq: d.copy.seq})
 	if view := d.View(80, 20); strings.Contains(view, "copied") {
 		t.Errorf("the feedback must clear after its timer:\n%s", view)
 	}
@@ -81,7 +81,7 @@ func TestLogsCopySelectedEntry(t *testing.T) {
 		t.Errorf("copy must render transient feedback:\n%s", view)
 	}
 
-	s.Update(copyClearMsg{seq: s.copySeq})
+	s.Update(copyClearMsg{seq: s.copy.seq})
 	if view := s.View(100, 20); strings.Contains(view, "copied") {
 		t.Errorf("the feedback must clear after its timer:\n%s", view)
 	}

@@ -466,7 +466,7 @@ func TestContainersTitleAndHints(t *testing.T) {
 		help := b.Help()
 		got[help.Key] = help.Desc
 	}
-	want := []string{"n", "s", "i", "u", "/", "esc"}
+	want := []string{"y", "n", "s", "i", "u", "/", "esc"}
 	if len(got) != len(want) {
 		t.Fatalf("Hints() has %d entries, want %d: %v", len(got), len(want), got)
 	}
