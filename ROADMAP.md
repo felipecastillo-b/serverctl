@@ -1,9 +1,9 @@
 # serverctl Roadmap
 
-**Current release: [v0.20.1](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.20.1) (2026-12-07).**
+**Current release: [v0.21.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.21.0) (2026-12-09).**
 
 serverctl is a local-first, single-binary TUI for Linux server administration
-and monitoring over SSH. Every milestone through v0.20.0 is shipped; per-release
+and monitoring over SSH. Every milestone through v0.21.0 is shipped; per-release
 details live in [GitHub Releases](https://github.com/felipecastillo-b/serverctl/releases).
 This document stays forward-looking: the active queue is **A — adoption and
 first users**, followed by **B — product depth** and **C — quality and
@@ -24,7 +24,7 @@ robustness** once A is complete.
 ### Release policy (0.x)
 
 - Bug-fix-only batches tag patch releases: `v0.18.1`, `v0.18.2`, ...
-- The first new feature or visible change bumps MINOR: `v0.20.0`.
+- The first new feature or visible change bumps MINOR: `v0.21.0`.
 - Docs-only changes ride along with the next release and do not need a tag.
 - Tags are annotated (`serverctl vX.Y.Z — summary`); the release workflow
   publishes automatically on tag push.
@@ -39,14 +39,15 @@ queue is GitHub issues.
 
 ## 2. Current state
 
-**v0.20.0** ships the full single-host surface: Dashboard, Processes, Services,
+**v0.21.0** ships the full single-host surface: Dashboard, Processes, Services,
 Logs, Storage, Network, Packages, Users and Containers, under a command palette,
 five themes, a screen stack with detail views, keyboard/mouse parity, guarded
 actions with confirmation and audit, deterministic `--demo` data, OSC52 copy,
 and `serverctl doctor`: read-only PASS/WARN/FAIL first-run diagnostics for
 systemd/D-Bus, journal access, container sockets, sensors, package detection,
 config, terminal clipboard support and the Linux/glibc floor, each with the
-exact fix.
+exact fix. `serverctl --version` now reports the release, commit, build date
+and Go version, so a bug report carries its own build identity.
 
 Distribution now starts with a checksum-verifying one-line installer, and every
 release carries amd64/arm64 `.deb` and `.rpm` assets alongside the tarballs and
@@ -81,103 +82,14 @@ issue labeled `bug`.
 
 ## 4. Next queue: A — Adoption and first users
 
-A is the only active queue. A1 shipped in v0.19.0 and A2 in v0.20.0. A3–A5 are
-launch blockers; A6 runs in parallel from day one; A7–A8 are post-launch polish
-unless there is spare capacity before launch. Each item becomes a GitHub Issue
-before implementation.
+A is the only active queue. A1 shipped in v0.19.0, A2 in v0.20.0 and A3–A6 in
+v0.21.0. A7–A8 are post-launch polish unless there is spare capacity before
+launch. Each item becomes a GitHub Issue before implementation.
 
-**Start order:** A3 → A4 → A5, with A6 in parallel. A7 and A8 follow the first
-user feedback.
+**Start order:** A7 → A8 after the first user feedback.
 
-**Tracking issues:** A3 [#135](https://github.com/felipecastillo-b/serverctl/issues/135),
-A4 [#136](https://github.com/felipecastillo-b/serverctl/issues/136),
-A5 [#137](https://github.com/felipecastillo-b/serverctl/issues/137),
-A6 [#138](https://github.com/felipecastillo-b/serverctl/issues/138),
-A7 [#139](https://github.com/felipecastillo-b/serverctl/issues/139),
+**Tracking issues:** A7 [#139](https://github.com/felipecastillo-b/serverctl/issues/139),
 A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140).
-
-### A3 — README, positioning and discovery
-
-**Type:** docs/discovery · **Impact:** high · **Effort:** S
-
-The repo does not answer “who is this for?” in the first screen. The current
-“Why serverctl?” table is good but compares mostly to non-direct substitutes;
-add Glances and systemctl-tui and state what serverctl is not.
-
-Scope:
-
-- Headline and first paragraph: single-host terminal admin, no browser/daemon,
-  read-only by default, guarded actions.
-- “Who it is for / who it is not for” section.
-- Comparison table: btop, Glances, Cockpit, systemctl-tui; “choose X if…”.
-- GitHub description and topics (`systemd`, `sysadmin`, `ssh`,
-  `server-management`, `homelab`, `selfhosted`, `bubbletea`,
-  `cockpit-alternative`).
-- Social preview image: deferred until the maintainer uploads one; the
-  repository keeps the auto-generated card.
-- “What serverctl is not” section (no multi-host, history, web UI or package
-  updates).
-
-Done when: a visitor understands the product, the audience and the install path
-in under 15 seconds, and the repository metadata matches the README pitch.
-
-### A4 — Demo and comparison content
-
-**Type:** content · **Impact:** high · **Effort:** S/M
-
-Terminal tools are sold by a short demo, not a feature list. The current hero GIF
-is good but shows screens, not a workflow.
-
-Scope:
-
-- Record a 60-second VHS demo: SSH → attention panel → restart a failed unit
-  with confirmation → inspect logs → copy a detail.
-- Add a comparison page under `docs/` with the honest “choose X if…” table.
-- Put the demo and a one-paragraph summary in the release notes.
-
-Done when: the README hero shows the product’s core loop and the comparison page
-is linked from the README.
-
-### A5 — Troubleshooting and compatibility docs
-
-**Type:** docs/support · **Impact:** medium · **Effort:** S
-
-Known limitations are support tickets waiting to happen. Document them once,
-next to the fix.
-
-Scope:
-
-- Polkit/SSH unit-mutation failures and the `systemctl` workaround.
-- Journal visibility by group; Docker/Podman socket permissions.
-- OSC52/tmux clipboard caveat; `NO_COLOR`/ASCII if A8 lands.
-- glibc 2.34+ floor, systemd requirement and AUR status.
-
-Done when: `docs/troubleshooting.md` exists, is linked from README and doctor,
-and every known limitation has a first action.
-
-### A6 — Quick fixes and repository hygiene (parallel)
-
-**Type:** fixes/quality · **Impact:** medium · **Effort:** S
-
-Small papercuts that make the repo look less finished than it is.
-
-Scope:
-
-- Resolve the parked PKGBUILD contradiction: refresh its metadata to the
-  current release with the deliberately invalid checksum, or document that it
-  is frozen until AUR reopens. Do not leave the ROADMAP claim out of sync.
-- Bump `golang.org/x/sys` to ≥ v0.44 (GO-2026-5024 is Windows-only and not
-  reachable on Linux, but the dependency graph should be clean).
-- Merge the next Dependabot patch/minor group; `bubbles` v1.0.1 does not
-  unblock the parked table item (§8).
-- Prune merged local/remote branches; review any remaining backup branches before
-  deleting.
-- Add a regression test for the duplicate-row case in the table hit-test; do
-  not replace the upstream-blocked design (§8).
-- Add commit/build date/Go version to `--version`.
-
-Done when: CI is green, the repo has no stale branch noise, and the
-duplicate-row case is pinned by a test.
 
 ### A7 — Copy selected table row and clipboard fallback
 
