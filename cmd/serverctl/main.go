@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -19,8 +20,13 @@ import (
 	"github.com/felipecastillo-b/serverctl/internal/ui/screens"
 )
 
-// version is injected at build time via -ldflags "-X main.version=<version>".
-var version = "dev"
+// Build identity, injected via -ldflags by the Makefile and goreleaser. A
+// plain `go build` keeps the defaults so --version still works.
+var (
+	version   = "dev"
+	commit    = "none"
+	buildDate = "unknown"
+)
 
 func main() {
 	os.Exit(runCLI(os.Args[1:], os.Stdout, os.Stderr))
@@ -70,7 +76,8 @@ func runTUI(args []string, stdout, stderr io.Writer) int {
 	}
 
 	if *showVersion {
-		_, _ = fmt.Fprintf(stdout, "serverctl %s\n", version)
+		_, _ = fmt.Fprintf(stdout, "serverctl %s (commit %s, built %s, %s)\n",
+			version, commit, buildDate, runtime.Version())
 		return 0
 	}
 

@@ -1,5 +1,11 @@
 # serverctl — source-based PKGBUILD for the Arch User Repository.
 # Upstream: https://github.com/felipecastillo-b/serverctl
+#
+# FROZEN — AUR registrations are disabled, so this file is parked and its
+# metadata is intentionally frozen at v0.2.0. It is not a current package.
+# Before publication, refresh pkgver, source, checksums and the build identity
+# (commit/date ldflags) from the release being published, then verify the
+# result with makepkg.
 
 pkgname=serverctl
 pkgver=0.2.0
@@ -15,10 +21,9 @@ depends=('systemd-libs')
 makedepends=('go' 'systemd-libs')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/felipecastillo-b/serverctl/archive/refs/tags/v$pkgver.tar.gz")
 
-# PLACEHOLDER — AUR registrations are currently disabled, so this file stays
-# parked. Fill the checksums from the v0.2.0 source tarball when publication
-# unblocks:
-#   sha256sum serverctl-0.2.0.tar.gz
+# PLACEHOLDER — fill the checksums from the source tarball of the release
+# being published, after refreshing pkgver above:
+#   sha256sum serverctl-<pkgver>.tar.gz
 # The all-zeros value is deliberately invalid so a forgotten update
 # fails the build instead of shipping an unverified source.
 sha256sums=('0000000000000000000000000000000000000000000000000000000000000000')

@@ -150,3 +150,54 @@ func TestAnchorTableCursorKeepsSelectionVisible(t *testing.T) {
 		t.Fatalf("selected row %q must be visible after anchoring:\n%s", want, tbl.View())
 	}
 }
+
+// TestTableRowAtDuplicateRowsPinsKnownShift documents today's duplicate-row
+// limitation (ROADMAP §8): tableRowAt locates the cursor row by rendered text,
+// so when an identical row is visible above it the first match becomes the
+// anchor and every click shifts down by the duplicate count. The mapping below
+// is today's behavior, not a contract; update it when bubbles/table exposes the
+// viewport offsets and the anchor can stop reconstructing the window.
+func TestTableRowAtDuplicateRowsPinsKnownShift(t *testing.T) {
+	cols := []table.Column{{Title: "NAME", Width: 8}}
+	tbl := mouseTable(t, 10)
+	rows := tbl.Rows()
+	rows[8] = table.Row{"row-05"} // duplicate of row 5, above the cursor
+	tbl.SetRows(rows)
+	tbl.SetCursor(8)
+	anchorTableCursor(&tbl)
+
+	// The cursor line (y=9) should map to row 8; the earlier duplicate wins
+	// the anchor, so the whole window shifts down by three rows instead.
+	for y, want := range []int{3, 4, 5, 6, 7, 8, 9, 10, 11} {
+		row, ok := tableRowAt(tbl, cols, 2, y+1)
+		if !ok {
+			t.Fatalf("y=%d: tableRowAt rejected a visible data line", y+1)
+		}
+		if row != want {
+			t.Errorf("y=%d: row = %d, want %d (known duplicate-row shift)", y+1, row, want)
+		}
+	}
+}
+
+// TestTableRowAtDuplicateRowsShiftGeneralizes pins the same shift when the
+// duplicate is three rows above the cursor instead of one, so the limitation
+// is not tied to the adjacent-duplicate layout of the test above.
+func TestTableRowAtDuplicateRowsShiftGeneralizes(t *testing.T) {
+	cols := []table.Column{{Title: "NAME", Width: 8}}
+	tbl := mouseTable(t, 10)
+	rows := tbl.Rows()
+	rows[12] = table.Row{"row-09"} // duplicate of row 9, three rows above
+	tbl.SetRows(rows)
+	tbl.SetCursor(12)
+	anchorTableCursor(&tbl)
+
+	for y, want := range []int{7, 8, 9, 10, 11, 12, 13, 14, 15} {
+		row, ok := tableRowAt(tbl, cols, 2, y+1)
+		if !ok {
+			t.Fatalf("y=%d: tableRowAt rejected a visible data line", y+1)
+		}
+		if row != want {
+			t.Errorf("y=%d: row = %d, want %d (known duplicate-row shift)", y+1, row, want)
+		}
+	}
+}

@@ -75,7 +75,7 @@ issue labeled `bug`.
 | Attention | Counts failed `.service` units only, matching the Services screen; failed mounts, sockets and timers are not surfaced | by design; §6/B1-B2 expand this |
 | Attention | Failed SSH attempts are bounded by the Users collector's 200-entry window, so the panel count is a lower bound on a very busy host | by design |
 | Keybindings | Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in; `screen_keys` covers action bindings only | by design |
-| Delivery | AUR publication blocked: registrations are disabled on the site; the parked PKGBUILD is a placeholder and must be refreshed before publication | blocked |
+| Delivery | AUR publication blocked: registrations are disabled on the site; the parked PKGBUILD is frozen at v0.2.0 metadata and must be refreshed before publication | blocked |
 | Delivery | Released binaries are dynamically linked and require glibc 2.34+; the static/musl proposal was cancelled and the floor is accepted | by design |
 | Delivery | `.deb`/`.rpm` are unsigned release assets, not apt/dnf repositories; there are no automatic updates and no GPG signatures yet | by design |
 

@@ -176,9 +176,10 @@ export TERM=xterm-256color
   dpkg and rpm package-count adapters are fixture-tested; there is no live
   Debian/RHEL host in CI yet.
 - **Arch Linux / AUR.** The AUR package is not published: registrations are
-  disabled and `packaging/aur/PKGBUILD` is parked with a deliberately invalid
-  checksum. `makepkg` is not a supported install path. Use the installer or the
-  release tarball ([installation.md](installation.md)).
+  disabled and `packaging/aur/PKGBUILD` is parked, frozen at v0.2.0 metadata,
+  with a deliberately invalid checksum. `makepkg` is not a supported install
+  path. Use the installer or the release tarball
+  ([installation.md](installation.md)).
 - **Packages.** The `.deb` and `.rpm` files are unsigned release assets, not
   apt/dnf repositories. There are no automatic updates; download and install
   the next release the same way.
