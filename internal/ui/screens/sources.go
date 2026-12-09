@@ -95,7 +95,6 @@ func SourcesFromSystem(sys collectors.System) Sources {
 		Signal:     actor,
 		Units:      actor,
 		Audit:      actions.Record,
-		Copy:       DefaultCopier,
 		Now:        time.Now,
 	}
 }

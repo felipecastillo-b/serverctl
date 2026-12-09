@@ -290,3 +290,42 @@ func TestCadenceMissingKeyIsZero(t *testing.T) {
 		t.Errorf("Cadence on an empty config = %v, want 0", got)
 	}
 }
+
+func TestLoadClipboardFallback(t *testing.T) {
+	for _, value := range config.ClipboardFallbackNames() {
+		t.Run(value, func(t *testing.T) {
+			path := writeFixture(t, "clipboard_fallback: "+value+"\n")
+			cfg, err := config.Load(path)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if cfg.ClipboardFallback != value {
+				t.Errorf("clipboard_fallback = %q, want %q", cfg.ClipboardFallback, value)
+			}
+		})
+	}
+}
+
+func TestLoadClipboardFallbackDefaultsToOSC52(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "does-not-exist.yaml")
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.ClipboardFallback != "" {
+		t.Errorf("clipboard_fallback = %q, want empty (OSC52 only)", cfg.ClipboardFallback)
+	}
+}
+
+func TestLoadInvalidClipboardFallback(t *testing.T) {
+	path := writeFixture(t, "clipboard_fallback: pbcopy\n")
+	_, err := config.Load(path)
+	if err == nil {
+		t.Fatal("an unknown clipboard fallback must be rejected")
+	}
+	for _, want := range append(config.ClipboardFallbackNames(), "clipboard_fallback") {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q must mention %q", err, want)
+		}
+	}
+}

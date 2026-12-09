@@ -144,7 +144,7 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 
 - Host identity: `user@host` in the header, right-aligned and dropped cleanly on narrow terminals
 - Deterministic `--demo` mode: curated fixtures for every screen, simulated actions, and no system or audit access
-- Copy any detail, log entry or selected table row with `y` (OSC52; terminal and tmux support varies)
+- Copy any detail, log entry or selected table row with `y` (OSC52 by default; optional `wl-copy`/`xclip`/`xsel` fallback)
 - Built-in themes: dark, light, dracula, nord and gruvbox, selected with the `theme` config key or switched at runtime from the command palette
 - Dashboard attention panel: failed units, filesystems at or above 85%, load over core capacity and recent failed SSH attempts, with `enter` jumping to the owning module
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
@@ -178,11 +178,22 @@ writes the audit log, so it is safe for screenshots and for exploring the TUI
 on a machine you do not want to inspect.
 
 `y` copies the open detail, the selected log entry, or the selected row of
-any table through OSC52. A table row copies as one tab-separated line in the
-table's column order, with whole values even when the pane clips them. tmux
-must allow clipboard passthrough (`set-clipboard on`), and terminals that
-ignore OSC52 leave the clipboard unchanged; the transient `copied` note means
-the sequence was emitted, not that the terminal accepted it.
+any table. A table row copies as one tab-separated line in the table's column
+order, with whole values even when the pane clips them. Copies go through
+OSC52 by default. tmux must allow clipboard passthrough (`set-clipboard on`),
+and terminals that ignore OSC52 leave the clipboard unchanged; the transient
+`copied` note means the sequence was emitted, not that the terminal accepted
+it.
+
+If your terminal drops OSC52 but serverctl runs on the same machine as your
+desktop session, opt into a local clipboard tool with `clipboard_fallback:
+auto` (or pin `wl-copy`, `xclip` or `xsel`). The tool receives the text on
+stdin; when it is missing or fails, serverctl still emits OSC52. The fallback
+runs on the machine where serverctl runs, so over SSH to a headless server it
+cannot reach your laptop clipboard. It also executes whatever binary that
+name resolves to in `PATH` with your privileges; enable it only on hosts you
+trust, and note that X11 clipboard contents are readable by other local GUI
+clients and may be persisted by clipboard managers.
 
 ## Configuration
 
@@ -193,6 +204,7 @@ starts.
 
 ```yaml
 theme: dark              # dark | light | dracula | nord | gruvbox
+# clipboard_fallback: auto  # opt-in: auto | wl-copy | xclip | xsel; empty/osc52 = OSC52 only
 refresh_seconds: 2       # shell-wide cadence for Dashboard/Processes
 intervals:               # per-chain self-tick cadences, in seconds
   services: 5

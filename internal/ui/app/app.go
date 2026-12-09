@@ -175,7 +175,9 @@ func NewWithOptions(cfg config.Config, opts Options) Model {
 	}
 	src.Audit = audit
 	if src.Copy == nil {
-		src.Copy = screens.DefaultCopier
+		// The live shell resolves the opt-in clipboard fallback here;
+		// demo and tests inject their own copier and never reach it.
+		src.Copy = screens.NewCopier(cfg.ClipboardFallback)
 	}
 	if src.Now == nil {
 		src.Now = time.Now

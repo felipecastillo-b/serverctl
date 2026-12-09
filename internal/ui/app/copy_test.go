@@ -12,12 +12,15 @@ import (
 )
 
 // TestDetailCopyUsesInjectedCopier proves the shell hands its copier to the
-// details it pushes, so tests and demo never touch the real clipboard.
+// details it pushes, so tests and demo never touch the real clipboard, and
+// that an injected copier wins over a configured local fallback.
 func TestDetailCopyUsesInjectedCopier(t *testing.T) {
 	var got string
 	src := demo.Sources()
 	src.Copy = func(text string) { got = text }
-	m := NewWithOptions(config.Default(), Options{
+	cfg := config.Default()
+	cfg.ClipboardFallback = config.ClipboardFallbackAuto
+	m := NewWithOptions(cfg, Options{
 		Sources:  src,
 		Identity: demo.Identity,
 		Audit:    demo.NoopAudit,
