@@ -172,6 +172,24 @@ func TestRunTUIPrintsVersion(t *testing.T) {
 	}
 }
 
+// TestRunTUIVersionRendersInjectedIdentity sets distinct values so the test
+// fails if --version ever stops reading one of the ldflags fields.
+func TestRunTUIVersionRendersInjectedIdentity(t *testing.T) {
+	oldVersion, oldCommit, oldBuildDate := version, commit, buildDate
+	t.Cleanup(func() { version, commit, buildDate = oldVersion, oldCommit, oldBuildDate })
+	version, commit, buildDate = "v9.9.9", "abc1234", "2026-12-09T04:12:37Z"
+
+	var out, errOut bytes.Buffer
+	if code := runTUI([]string{"--version"}, &out, &errOut); code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr %q)", code, errOut.String())
+	}
+	want := fmt.Sprintf("serverctl v9.9.9 (commit abc1234, built 2026-12-09T04:12:37Z, %s)\n",
+		runtime.Version())
+	if got := out.String(); got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+}
+
 func TestRunTUIRejectsUnknownFlag(t *testing.T) {
 	if code := runTUI([]string{"--nope"}, io.Discard, io.Discard); code != 2 {
 		t.Fatalf("exit code = %d, want 2", code)

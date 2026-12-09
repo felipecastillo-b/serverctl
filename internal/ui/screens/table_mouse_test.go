@@ -178,3 +178,26 @@ func TestTableRowAtDuplicateRowsPinsKnownShift(t *testing.T) {
 		}
 	}
 }
+
+// TestTableRowAtDuplicateRowsShiftGeneralizes pins the same shift when the
+// duplicate is three rows above the cursor instead of one, so the limitation
+// is not tied to the adjacent-duplicate layout of the test above.
+func TestTableRowAtDuplicateRowsShiftGeneralizes(t *testing.T) {
+	cols := []table.Column{{Title: "NAME", Width: 8}}
+	tbl := mouseTable(t, 10)
+	rows := tbl.Rows()
+	rows[12] = table.Row{"row-09"} // duplicate of row 9, three rows above
+	tbl.SetRows(rows)
+	tbl.SetCursor(12)
+	anchorTableCursor(&tbl)
+
+	for y, want := range []int{7, 8, 9, 10, 11, 12, 13, 14, 15} {
+		row, ok := tableRowAt(tbl, cols, 2, y+1)
+		if !ok {
+			t.Fatalf("y=%d: tableRowAt rejected a visible data line", y+1)
+		}
+		if row != want {
+			t.Errorf("y=%d: row = %d, want %d (known duplicate-row shift)", y+1, row, want)
+		}
+	}
+}
