@@ -74,7 +74,7 @@ issue labeled `bug`.
 | Sensors | Temperature-only; chips outside the tier table still render, sorted last (extend the table as hardware appears) | by design |
 | Sensors | No fan/voltage/current readings yet | not planned |
 | SMART | SMART reads require root or `CAP_SYS_RAWIO`; no unprivileged path is in scope | out of scope |
-| Services | Unit mutations over SSH usually fail: polkit treats SSH sessions as non-local and there is no auth agent | open; §6/B1 covers the preflight warning |
+| Services | Unit mutations over SSH usually fail: polkit requires interactive authentication and there is no auth agent | by design; the preflight warns and offers the equivalent `sudo systemctl` command (next release) |
 | Logs | Journal visibility depends on the user's groups | environment |
 | Cadence | Self-ticked collector chains pause while their screen is inactive | by design (for now) |
 | Packages | Count only (no per-package listing); pending updates are out of scope (they need elevated tooling or extra dependencies) | by design |
@@ -178,10 +178,14 @@ ahead of B3/B4; it would ship against missing data.
 
 ### Scope notes
 
-- **B1** — detect an SSH session and the absence of an interactive polkit
-  agent, warn before unit mutations, and copy the equivalent `sudo systemctl`
-  command through the existing copier. Start is a mutation too, not just
-  stop/restart.
+- **B1** — preflight the action with a read-only polkit
+  `CheckAuthorization` instead of guessing from the environment: when polkit
+  requires interactive authentication, warn before dispatch, explain why, and
+  copy the equivalent `sudo systemctl <verb> <unit>` command through the
+  existing copier. Start is a mutation too, not just stop/restart. The warning
+  is advisory: the user can still try the action, and the post-failure hint
+  remains. No agent, no password handling, no `sudo` execution. Implemented for
+  the next release (#171).
 - **B2** — splits into two work units: app-level pause/manual refresh (ticker
   gating) and `config init` + `--check-config` (reuse the doctor config check).
 - **B3** — the collector's merge and the Services screen both filter to

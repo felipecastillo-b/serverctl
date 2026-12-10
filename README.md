@@ -271,15 +271,20 @@ the system D-Bus, where PolicyKit decides whether the caller may run them.
   root-equivalent — joining the `docker` group is a real privilege grant, not a
   read convenience.
 - **Mutations** (start/stop/restart) are polkit-gated, whitelisted, confirmed in
-  a modal, and audited locally — there is no generic command runner.
+  a modal, and audited locally — there is no generic command runner. Before a
+  lifecycle action, serverctl asks polkit (read-only) whether the action can
+  run without an authentication agent. When polkit would require interactive
+  authentication, the modal explains why and shows the exact equivalent
+  `sudo systemctl <verb> <unit>` command; press `c` to copy it. The warning is
+  advisory: `y` still tries the action, and the post-failure hint remains.
 
 From an active local session most distros let administrative users manage units
-without a password. An SSH session is not "active local" to polkit, so managing
-units over SSH typically fails with an interactive-authentication error;
-serverctl deliberately ships no polkit authentication agent and never handles
-passwords. For a one-off action use `sudo systemctl`; to let serverctl perform
-actions over SSH, grant the right with a polkit rule. The rule and the exact
-steps are in
+without a password, but any session without a retained authorization — SSH,
+a text console without an agent, or a headless TTY — can still need
+authentication. serverctl deliberately ships no polkit authentication agent and
+never handles passwords. For a one-off action use `sudo systemctl`; to let
+serverctl perform actions over SSH, grant the right with a polkit rule. The rule
+and the exact steps are in
 [docs/troubleshooting.md](docs/troubleshooting.md#service-actions-over-ssh-fail-polkit).
 
 ## Troubleshooting

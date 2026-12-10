@@ -201,6 +201,7 @@ type ContainerList struct {
 | No shell interpolation | External commands run via `exec` with fixed argv and timeouts; never `sh -c`; no user-typed arguments. |
 | Unprivileged by default | All reads work as a regular user, and the tool is fully useful in read-only mode — with one qualification below: a system-wide Docker socket is root-equivalent by the daemon's own access model. |
 | Privileged ops via D-Bus | systemd mutations go through the system bus and PolicyKit, not setuid or sudo wrappers. |
+| Preflight advisories | Before a unit mutation, a read-only `CheckAuthorization` query tells the UI whether the action can run without an agent. When it cannot, the modal explains why and offers the exact `sudo systemctl` command to copy; the query never prompts, and the command is never executed. |
 | Container socket read-only | The Containers module issues read-only GETs only, but access to a system-wide Docker socket grants the same power as the `docker` group — effectively root. Rootless Podman sockets are per-user and need no extra group. |
 | Audit | Every action attempt (denied, confirmed, executed, failed) is logged locally. |
 
