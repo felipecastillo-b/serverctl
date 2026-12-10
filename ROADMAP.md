@@ -1,13 +1,13 @@
 # serverctl Roadmap
 
-**Current release: [v0.23.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.23.0) (2026-12-10).**
+**Current release: [v0.24.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.24.0) (2026-12-10).**
 
 serverctl is a local-first, single-binary TUI for Linux server administration
-and monitoring over SSH. Every milestone through v0.23.0 is shipped; per-release
-details live in [GitHub Releases](https://github.com/felipecastillo-b/serverctl/releases).
-This document stays forward-looking: queue **A — adoption and first users** is
-complete as of v0.23.0; **B — product depth** is the active queue, ordered in
-§6; **C — quality and robustness** remains standby in §7.
+and monitoring over SSH. Queue **A — adoption and first users** is complete and
+B1 shipped in v0.24.0; per-release details live in
+[GitHub Releases](https://github.com/felipecastillo-b/serverctl/releases).
+This document stays forward-looking: **B — product depth** remains the active
+queue, ordered in §6; **C — quality and robustness** remains standby in §7.
 
 ## 1. How we work
 
@@ -24,7 +24,7 @@ complete as of v0.23.0; **B — product depth** is the active queue, ordered in
 ### Release policy (0.x)
 
 - Bug-fix-only batches tag patch releases: `v0.18.1`, `v0.18.2`, ...
-- The first new feature or visible change bumps MINOR: `v0.23.0`.
+- The first new feature or visible change bumps MINOR: `v0.24.0`.
 - Docs-only changes ride along with the next release and do not need a tag.
 - Tags are annotated (`serverctl vX.Y.Z — summary`); the release workflow
   publishes automatically on tag push.
@@ -39,23 +39,29 @@ queue is GitHub issues.
 
 ## 2. Current state
 
-**v0.23.0** ships the full single-host surface: Dashboard, Processes, Services,
-Logs, Storage, Network, Packages, Users and Containers, under a command palette,
-nine themes (dark, light, dracula, nord, gruvbox, catppuccin, solarized,
-tokyo-night and high-contrast), a screen stack with detail views, keyboard/mouse
-parity, guarded actions with confirmation and audit, deterministic `--demo` data,
-`y` copy for details, log entries and every table row, an opt-in local clipboard
-fallback (`clipboard_fallback`: `auto`, `wl-copy`, `xclip`, `xsel`) that keeps
-OSC52 as the default, and `serverctl doctor`: read-only PASS/WARN/FAIL first-run
-diagnostics for systemd/D-Bus, journal access, container sockets, sensors,
-package detection, config, terminal clipboard support and the Linux/glibc
-floor, each with the exact fix. `serverctl --version` reports the release,
-commit, build date and Go version, so a bug report carries its own build
-identity.
+**v0.24.0** adds the B1 advisory preflight: before a unit start, stop or
+restart, serverctl checks polkit read-only, warns when the action needs an
+interactive authentication agent, and offers the exact
+`sudo systemctl <verb> <unit>` command with `c` to copy. The action is never
+blocked, and serverctl still ships no agent and never handles passwords.
 
-This release also honors `NO_COLOR` with a colorless palette and reverse-video
-selection cues, and adds a high-contrast preset whose body text targets WCAG
-AAA.
+The v0.23.0 baseline ships the full single-host surface: Dashboard, Processes,
+Services, Logs, Storage, Network, Packages, Users and Containers, under a
+command palette, nine themes (dark, light, dracula, nord, gruvbox, catppuccin,
+solarized, tokyo-night and high-contrast), a screen stack with detail views,
+keyboard/mouse parity, guarded actions with confirmation and audit,
+deterministic `--demo` data, `y` copy for details, log entries and every table
+row, an opt-in local clipboard fallback (`clipboard_fallback`: `auto`,
+`wl-copy`, `xclip`, `xsel`) that keeps OSC52 as the default, and
+`serverctl doctor`: read-only PASS/WARN/FAIL first-run diagnostics for
+systemd/D-Bus, journal access, container sockets, sensors, package detection,
+config, terminal clipboard support and the Linux/glibc floor, each with the
+exact fix. `serverctl --version` reports the release, commit, build date and Go
+version, so a bug report carries its own build identity.
+
+The v0.23.0 baseline also honors `NO_COLOR` with a colorless palette and
+reverse-video selection cues, and adds a high-contrast preset whose body text
+targets WCAG AAA.
 
 Distribution now starts with a checksum-verifying one-line installer, and every
 release carries amd64/arm64 `.deb` and `.rpm` assets alongside the tarballs and
@@ -74,7 +80,7 @@ issue labeled `bug`.
 | Sensors | Temperature-only; chips outside the tier table still render, sorted last (extend the table as hardware appears) | by design |
 | Sensors | No fan/voltage/current readings yet | not planned |
 | SMART | SMART reads require root or `CAP_SYS_RAWIO`; no unprivileged path is in scope | out of scope |
-| Services | Unit mutations over SSH usually fail: polkit requires interactive authentication and there is no auth agent | by design; the preflight warns and offers the equivalent `sudo systemctl` command (next release) |
+| Services | Unit mutations over SSH usually fail: polkit requires interactive authentication and there is no auth agent | by design; the preflight warns and offers the equivalent `sudo systemctl` command |
 | Logs | Journal visibility depends on the user's groups | environment |
 | Cadence | Self-ticked collector chains pause while their screen is inactive | by design (for now) |
 | Packages | Count only (no per-package listing); pending updates are out of scope (they need elevated tooling or extra dependencies) | by design |
@@ -92,7 +98,8 @@ issue labeled `bug`.
 ## 4. Completed queue: A — Adoption and first users
 
 Queue A is complete. A1 shipped in v0.19.0, A2 in v0.20.0, A3–A7 in v0.22.0
-and A8 in v0.23.0. B is now the active queue (§6); C remains standby.
+and A8 in v0.23.0. B1 shipped in v0.24.0; B2 starts the remaining B route (§6)
+and C remains standby.
 
 **Tracking issues:** A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140) (closed).
 
@@ -136,18 +143,18 @@ decision:
 
 ## 6. Active queue: B — Product depth
 
-B is the active queue, ordered by dependency and payoff. IDs are the route
-position: B1 starts first and B10 last. The order is a route, not a commitment:
-each item is confirmed against real feedback before it starts, and an item
-whose premise no longer holds is dropped rather than forced. Every item still
-becomes a GitHub Issue before implementation, and each ships as its own
+B is the active queue, ordered by dependency and payoff. B1 shipped in v0.24.0;
+the remaining route starts at B2 and ends at B10. The order is a route, not a
+commitment: each item is confirmed against real feedback before it starts, and
+an item whose premise no longer holds is dropped rather than forced. Every item
+still becomes a GitHub Issue before implementation, and each ships as its own
 review-sized PR; an item that crosses ~400 changed lines is split into stacked
 PRs.
 
 Order rules:
 
-- Fix trust before adding depth: an action that fails must explain itself
-  before more data lands on top (B1).
+- Trust came first: B1 made failing actions explain themselves before more
+  depth lands (shipped in v0.24.0).
 - Ship the cheap control and onboarding wins before new collectors increase
   load (B2).
 - Systemd and storage depth land before Attention expands, because the panel
@@ -157,11 +164,18 @@ Order rules:
 - The conditional tail opens only with real feedback; B10 is a set of
   decisions, not a single feature.
 
+### Shipped
+
+**B1 — SSH/polkit preflight** shipped in v0.24.0
+([#171](https://github.com/felipecastillo-b/serverctl/issues/171)): a read-only
+polkit check, an advisory warning with the reason and the exact
+`sudo systemctl <verb> <unit>` command, and `c` to copy it. The action is never
+blocked; no agent, no password handling and no `sudo` execution.
+
 ### Default route
 
 | ID | Item | Depends on / gate | Effort | Why here |
 |----|------|-------------------|--------|----------|
-| B1 | SSH/polkit preflight: warn before an action that will fail, explain why, copy the equivalent `systemctl` command | none | S/M | Turns the open Services failure into an explanation; trust before depth |
 | B2 | Global pause/manual refresh; `config init` and `--check-config` | none | S | Cheap control before new collectors add load |
 | B3 | systemd timers, sockets and mounts; read-only unit-file view | none; `ListUnits` already returns every unit type | M | Foundation for B5; mostly model and views |
 | B4 | Storage depth: inode usage, mount options, filesystem type, basic Btrfs/ZFS/LVM (read-only) | none for inodes/options/type; filesystem extras need tools and privileges | M | Inode data feeds B5; daily disk triage |
@@ -178,14 +192,6 @@ ahead of B3/B4; it would ship against missing data.
 
 ### Scope notes
 
-- **B1** — preflight the action with a read-only polkit
-  `CheckAuthorization` instead of guessing from the environment: when polkit
-  requires interactive authentication, warn before dispatch, explain why, and
-  copy the equivalent `sudo systemctl <verb> <unit>` command through the
-  existing copier. Start is a mutation too, not just stop/restart. The warning
-  is advisory: the user can still try the action, and the post-failure hint
-  remains. No agent, no password handling, no `sudo` execution. Implemented for
-  the next release (#171).
 - **B2** — splits into two work units: app-level pause/manual refresh (ticker
   gating) and `config init` + `--check-config` (reuse the doctor config check).
 - **B3** — the collector's merge and the Services screen both filter to
