@@ -6,8 +6,8 @@ serverctl is a local-first, single-binary TUI for Linux server administration
 and monitoring over SSH. Every milestone through v0.23.0 is shipped; per-release
 details live in [GitHub Releases](https://github.com/felipecastillo-b/serverctl/releases).
 This document stays forward-looking: queue **A — adoption and first users** is
-complete as of v0.23.0; **B — product depth** and **C — quality and robustness**
-are the reference queues for what comes next.
+complete as of v0.23.0; **B — product depth** is the active queue, ordered in
+§6; **C — quality and robustness** remains standby in §7.
 
 ## 1. How we work
 
@@ -17,9 +17,9 @@ are the reference queues for what comes next.
 - PRs are review-sized, around ≤ 400 changed lines; larger work is split into
   stacked PRs.
 - All code and documentation are MIT licensed.
-- Queue A (§4) is complete. B and C are reference queues: do not start them
-  until the maintainer reprioritizes explicitly. Each new item becomes a GitHub
-  Issue before implementation.
+- Queue A (§4) is complete. B is the active, ordered queue (§6); C remains
+  standby (§7) and is pulled only when it unblocks a B item or a release needs
+  it. Each new item becomes a GitHub Issue before implementation.
 
 ### Release policy (0.x)
 
@@ -74,14 +74,14 @@ issue labeled `bug`.
 | Sensors | Temperature-only; chips outside the tier table still render, sorted last (extend the table as hardware appears) | by design |
 | Sensors | No fan/voltage/current readings yet | not planned |
 | SMART | SMART reads require root or `CAP_SYS_RAWIO`; no unprivileged path is in scope | out of scope |
-| Services | Unit mutations over SSH usually fail: polkit treats SSH sessions as non-local and there is no auth agent | open; §6/B7 covers the preflight warning |
+| Services | Unit mutations over SSH usually fail: polkit treats SSH sessions as non-local and there is no auth agent | open; §6/B1 covers the preflight warning |
 | Logs | Journal visibility depends on the user's groups | environment |
 | Cadence | Self-ticked collector chains pause while their screen is inactive | by design (for now) |
 | Packages | Count only (no per-package listing); pending updates are out of scope (they need elevated tooling or extra dependencies) | by design |
 | Packages | dpkg/rpm adapters are fixture-tested only; no live Debian/RHEL host in the loop | environment; §7/C2 covers container integration tests |
 | Access | wtmp fallback rows are successful remote logins only; they cannot prove the service was SSH | by design |
 | Containers | Local Docker-compatible unix socket only; lifecycle actions, remote daemons and detail views are out of scope | by design |
-| Attention | Counts failed `.service` units only, matching the Services screen; failed mounts, sockets and timers are not surfaced | by design; §6/B1-B2 expand this |
+| Attention | Counts failed `.service` units only, matching the Services screen; failed mounts, sockets and timers are not surfaced | by design; §6/B3-B5 expand this |
 | Attention | Failed SSH attempts are bounded by the Users collector's 200-entry window, so the panel count is a lower bound on a very busy host | by design |
 | Keybindings | Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in; `screen_keys` covers action bindings only | by design |
 | Terminal | No low-unicode/ASCII mode | not planned; `NO_COLOR` is supported with reverse-video selection cues |
@@ -92,8 +92,7 @@ issue labeled `bug`.
 ## 4. Completed queue: A — Adoption and first users
 
 Queue A is complete. A1 shipped in v0.19.0, A2 in v0.20.0, A3–A7 in v0.22.0
-and A8 in v0.23.0. B and C are reference queues until the maintainer picks the
-next item; each new item becomes a GitHub Issue before implementation.
+and A8 in v0.23.0. B is now the active queue (§6); C remains standby.
 
 **Tracking issues:** A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140) (closed).
 
@@ -135,29 +134,97 @@ decision:
   stays read-only plus guarded service and process actions.
 - No telemetry or phone-home.
 
-## 6. Future queue: B — Product depth (after A)
+## 6. Active queue: B — Product depth
 
-B is a reference queue, not a commitment. Pick from it only after A is complete
-and real user feedback says which gap hurts most. Each item still becomes an
-Issue before implementation.
+B is the active queue, ordered by dependency and payoff. IDs are the route
+position: B1 starts first and B10 last. The order is a route, not a commitment:
+each item is confirmed against real feedback before it starts, and an item
+whose premise no longer holds is dropped rather than forced. Every item still
+becomes a GitHub Issue before implementation, and each ships as its own
+review-sized PR; an item that crosses ~400 changed lines is split into stacked
+PRs.
 
-| ID | Item | Type | Why it matters | Effort |
-|----|------|------|----------------|--------|
-| B1 | systemd timers, sockets and mounts; read-only unit-file view | Feature/integration | Closes the gap with systemd specialists and the current Attention limitation | M |
-| B2 | Attention expansion: failed timers/sockets/mounts, failed containers, `reboot-required`, inode threshold | Feature | Makes “open and see what is broken” the product’s hook | M |
-| B3 | Storage depth: inode usage, mount options, filesystem type, basic Btrfs/ZFS/LVM (read-only) | Feature/integration | Daily disk triage beyond raw usage | M |
-| B4 | Network depth: routes, DNS, CIDR addresses, read-only firewall/fail2ban status | Feature/integration | Rounds out the network screen without becoming a firewall manager | M |
-| B5 | Process tree: parent/child, collapse, resource aggregation | Feature | btop parity; one of the most requested process views | M/L |
-| B6 | Journal filters: unit, priority, time range, structured fields | Feature | Turns the log viewer into a real triage tool | M |
-| B7 | SSH/polkit preflight: warn before an action that will fail, explain why, copy the equivalent `systemctl` command | Fix/UX | Converts a known failure into a trustworthy explanation | S/M |
-| B8 | Audit viewer: show `audit.log` entries in the TUI | Feature | “Who changed what” is a real differentiator | S/M |
-| B9 | Global pause/manual refresh; `config init` and `--check-config` | Feature | Better control on loaded hosts and easier onboarding | S |
-| B10 | Scope decisions: container logs/stats, table export (CSV/JSON), `--json` snapshot or MCP | Feature/integration | Only after feedback; each one competes with the product’s focus | M/L |
+Order rules:
 
-## 7. Future queue: C — Quality and robustness (after A)
+- Fix trust before adding depth: an action that fails must explain itself
+  before more data lands on top (B1).
+- Ship the cheap control and onboarding wins before new collectors increase
+  load (B2).
+- Systemd and storage depth land before Attention expands, because the panel
+  consumes their data (B3 and B4 feed B5).
+- Triage surfaces follow the data foundation; the largest item waits for
+  demand (B8).
+- The conditional tail opens only with real feedback; B10 is a set of
+  decisions, not a single feature.
 
-C is continuous work: pull an item when it unblocks A or B, or when a release
-needs it. It is listed here so it is not forgotten.
+### Default route
+
+| ID | Item | Depends on / gate | Effort | Why here |
+|----|------|-------------------|--------|----------|
+| B1 | SSH/polkit preflight: warn before an action that will fail, explain why, copy the equivalent `systemctl` command | none | S/M | Turns the open Services failure into an explanation; trust before depth |
+| B2 | Global pause/manual refresh; `config init` and `--check-config` | none | S | Cheap control before new collectors add load |
+| B3 | systemd timers, sockets and mounts; read-only unit-file view | none; `ListUnits` already returns every unit type | M | Foundation for B5; mostly model and views |
+| B4 | Storage depth: inode usage, mount options, filesystem type, basic Btrfs/ZFS/LVM (read-only) | none for inodes/options/type; filesystem extras need tools and privileges | M | Inode data feeds B5; daily disk triage |
+| B5 | Attention expansion: failed timers/sockets/mounts, failed containers, `reboot-required`, inode threshold | B3 and B4; failed containers need an exit-status field | M | The “what is broken” hook, once its inputs exist |
+| B6 | Journal filters: unit, priority, time range, structured fields | none | M | Turns the existing log viewer into triage |
+| B7 | Network depth: routes, DNS, CIDR addresses, read-only firewall/fail2ban status | routes/DNS/CIDR need no privileges; firewall/fail2ban usually need root | M | Rounds out the network screen without becoming a firewall manager |
+| B8 | Process tree: parent/child, collapse, resource aggregation | none; `PPID` is already collected | M/L | Largest item; demand-driven |
+| B9 | Audit viewer: show `audit.log` entries in the TUI | readable auditd log (usually root-only) and auditd installed | S/M | Niche but real differentiator |
+| B10 | Scope decisions: container logs/stats, table export (CSV/JSON), `--json` snapshot or MCP | real user feedback; split into separate decisions | M/L | Deferred by design |
+
+Pull-ahead rule: B8 may move ahead of B6/B7 when process-tree requests dominate
+feedback, and B9 may move ahead when auditd users ask for it. B5 does not move
+ahead of B3/B4; it would ship against missing data.
+
+### Scope notes
+
+- **B1** — detect an SSH session and the absence of an interactive polkit
+  agent, warn before unit mutations, and copy the equivalent `sudo systemctl`
+  command through the existing copier. Start is a mutation too, not just
+  stop/restart.
+- **B2** — splits into two work units: app-level pause/manual refresh (ticker
+  gating) and `config init` + `--check-config` (reuse the doctor config check).
+- **B3** — the collector's merge and the Services screen both filter to
+  `.service` even though `ListUnits` already returns timers, sockets and
+  mounts; the work is the model, merge and views, not a new collector. The
+  unit-file view reads the fragment path from the cached metadata and is
+  read-only: no drop-in editing and no `systemctl edit`. Slice it: listings
+  first, unit-file detail second.
+- **B4** — inode usage and mount options are unprivileged (`statfs`,
+  `/proc/mounts`); filesystem type is already parsed. Btrfs/ZFS/LVM extras
+  depend on installed tools and privileges; land them as availability-gated
+  enrichment, never as the core path.
+- **B5** — failed timers/sockets/mounts depend on B3; the inode threshold
+  depends on B4. `reboot-required` is a file check (`/run/reboot-required` on
+  the Debian family) that degrades to absent elsewhere. Failed containers need
+  a collector extension: the current `Container` model carries `State` only,
+  not `Status` or an exit code.
+- **B6** — the journal reader already supports server-side unit matches and a
+  client-side substring filter; priority, time range and structured fields need
+  new journal reads and a filter UI.
+- **B7** — routes, DNS and CIDR prefixes are unprivileged (`/proc/net/route`,
+  resolver config, netlink); the current interface collector stores only the
+  bare IP and drops the prefix. Firewall/fail2ban status usually needs root:
+  show it only when readable, and never add privileges to get it.
+- **B8** — `PPID` is already collected; the work is tree construction, collapse
+  state, subtree aggregation and sort/filter interplay. Slice it: tree and
+  collapse first, aggregation second.
+- **B9** — `/var/log/audit/audit.log` is usually root-only and auditd is not
+  installed everywhere. Offer the viewer only when the log is readable,
+  document the restriction, and keep it out of `doctor`'s critical path.
+- **B10** — a decision set, not one feature. Container logs/stats expand the
+  Containers contract, table export is low-risk, `--json` needs a versioned
+  schema, and MCP is a new integration surface. Decide each only with feedback;
+  do not bundle them.
+
+B9 and B10 are the conditional tail: they do not start without the named gate.
+If no B10 decision survives feedback, the item closes without implementation.
+
+## 7. Standby queue: C — Quality and robustness
+
+C is standby: it does not run in parallel with B. Pull an item only when it
+unblocks a specific B item or a release needs it; otherwise it waits until B
+closes. It is listed here so it is not forgotten.
 
 | ID | Item | Type | Why it matters | Effort |
 |----|------|------|----------------|--------|
