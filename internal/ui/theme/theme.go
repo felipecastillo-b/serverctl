@@ -1,6 +1,7 @@
 // Package theme defines the built-in color palettes of serverctl:
-// dark, light, dracula, nord and gruvbox. Every UI component derives
-// its lipgloss styles from a Theme.
+// dark, light, dracula, nord, gruvbox, catppuccin, solarized,
+// tokyo-night and high-contrast. Every UI component derives its
+// lipgloss styles from a Theme.
 package theme
 
 import "github.com/charmbracelet/lipgloss"
@@ -119,6 +120,84 @@ func Gruvbox() Theme {
 	}
 }
 
+// Catppuccin returns the Catppuccin Mocha palette. Muted uses overlay1
+// rather than the canonical overlay0 comment color: overlay0 reads at
+// 3.36:1 on the base background, borderline for the secondary text and
+// bar remainders this role carries, while overlay1 reads at 4.44:1.
+func Catppuccin() Theme {
+	return Theme{
+		Name:       "catppuccin",
+		Background: lipgloss.Color("#1e1e2e"),
+		Foreground: lipgloss.Color("#cdd6f4"),
+		Primary:    lipgloss.Color("#89b4fa"),
+		Secondary:  lipgloss.Color("#b4befe"),
+		Accent:     lipgloss.Color("#94e2d5"),
+		Success:    lipgloss.Color("#a6e3a1"),
+		Warning:    lipgloss.Color("#f9e2af"),
+		Danger:     lipgloss.Color("#f38ba8"),
+		Muted:      lipgloss.Color("#7f849c"),
+		Border:     lipgloss.Color("#313244"),
+	}
+}
+
+// Solarized returns the Solarized Dark palette. Foreground uses base1
+// rather than base0 for stronger body-text contrast, and muted uses
+// base00 rather than base01: base01 reads at 2.79:1 on base03, below
+// the 3:1 muted threshold.
+func Solarized() Theme {
+	return Theme{
+		Name:       "solarized",
+		Background: lipgloss.Color("#002b36"),
+		Foreground: lipgloss.Color("#93a1a1"),
+		Primary:    lipgloss.Color("#268bd2"),
+		Secondary:  lipgloss.Color("#6c71c4"),
+		Accent:     lipgloss.Color("#2aa198"),
+		Success:    lipgloss.Color("#859900"),
+		Warning:    lipgloss.Color("#b58900"),
+		Danger:     lipgloss.Color("#dc322f"),
+		Muted:      lipgloss.Color("#657b83"),
+		Border:     lipgloss.Color("#586e75"),
+	}
+}
+
+// TokyoNight returns the Tokyo Night palette. Muted is a lightened
+// comment tone: the canonical comment color reads at 2.76:1 on the
+// night background, below the 3:1 muted threshold.
+func TokyoNight() Theme {
+	return Theme{
+		Name:       "tokyo-night",
+		Background: lipgloss.Color("#1a1b26"),
+		Foreground: lipgloss.Color("#c0caf5"),
+		Primary:    lipgloss.Color("#7aa2f7"),
+		Secondary:  lipgloss.Color("#bb9af7"),
+		Accent:     lipgloss.Color("#7dcfff"),
+		Success:    lipgloss.Color("#9ece6a"),
+		Warning:    lipgloss.Color("#e0af68"),
+		Danger:     lipgloss.Color("#f7768e"),
+		Muted:      lipgloss.Color("#737aa2"),
+		Border:     lipgloss.Color("#292e42"),
+	}
+}
+
+// HighContrast returns the high-contrast palette: pure black background,
+// white body text and fully saturated accents, so every color role clears
+// WCAG AA (and body text clears AAA) on its own background.
+func HighContrast() Theme {
+	return Theme{
+		Name:       "high-contrast",
+		Background: lipgloss.Color("#000000"),
+		Foreground: lipgloss.Color("#ffffff"),
+		Primary:    lipgloss.Color("#00ffff"),
+		Secondary:  lipgloss.Color("#ffff00"),
+		Accent:     lipgloss.Color("#ff00ff"),
+		Success:    lipgloss.Color("#00ff00"),
+		Warning:    lipgloss.Color("#ffaa00"),
+		Danger:     lipgloss.Color("#ff5555"),
+		Muted:      lipgloss.Color("#bbbbbb"),
+		Border:     lipgloss.Color("#888888"),
+	}
+}
+
 // FromName maps a config theme name to its palette; unknown names fall back
 // to Dark. Config validation already rejects unknown names, so this is a
 // defensive default.
@@ -132,6 +211,14 @@ func FromName(name string) Theme {
 		return Nord()
 	case "gruvbox":
 		return Gruvbox()
+	case "catppuccin":
+		return Catppuccin()
+	case "solarized":
+		return Solarized()
+	case "tokyo-night":
+		return TokyoNight()
+	case "high-contrast":
+		return HighContrast()
 	default:
 		return Dark()
 	}

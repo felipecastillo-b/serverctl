@@ -145,7 +145,8 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 - Host identity: `user@host` in the header, right-aligned and dropped cleanly on narrow terminals
 - Deterministic `--demo` mode: curated fixtures for every screen, simulated actions, and no system or audit access
 - Copy any detail, log entry or selected table row with `y` (OSC52 by default; optional `wl-copy`/`xclip`/`xsel` fallback)
-- Built-in themes: dark, light, dracula, nord and gruvbox, selected with the `theme` config key or switched at runtime from the command palette
+- Built-in themes: dark, light, dracula, nord, gruvbox, catppuccin (Mocha), solarized (Dark), tokyo-night and high-contrast, selected with the `theme` config key or switched at runtime from the command palette
+- Accessibility: a `high-contrast` preset and `NO_COLOR` support that disables ANSI styling
 - Dashboard attention panel: failed units, filesystems at or above 85%, load over core capacity and recent failed SSH attempts, with `enter` jumping to the owning module
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
 - Process list with sort/filter, mouse-wheel navigation, confirmed signal actions, and drill-down details
@@ -203,7 +204,7 @@ file is fine: the built-in defaults apply. Invalid values fail before the TUI
 starts.
 
 ```yaml
-theme: dark              # dark | light | dracula | nord | gruvbox
+theme: dark              # dark | light | dracula | nord | gruvbox | catppuccin | solarized | tokyo-night | high-contrast
 # clipboard_fallback: auto  # opt-in: auto | wl-copy | xclip | xsel; empty/osc52 = OSC52 only
 refresh_seconds: 2       # shell-wide cadence for Dashboard/Processes
 intervals:               # per-chain self-tick cadences, in seconds
@@ -238,6 +239,9 @@ screen_keys:             # screen -> action -> key
 `theme` selects one of the built-in presets; palette colors are fixed, so
 contrast stays testable. The command palette (`ctrl+p`) also lists the presets
 and applies one for the current session without writing the config file.
+A non-empty `NO_COLOR` disables all ANSI styling; see
+[docs/troubleshooting.md](docs/troubleshooting.md#theme-and-terminal-compatibility)
+for the current no-color selection limitation.
 `keys` and `screen_keys` change only the actions you list; omitted actions keep
 their built-in defaults. The configurable screen
 actions are listed in [ARCHITECTURE.md](ARCHITECTURE.md) §6; table and

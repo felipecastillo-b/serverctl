@@ -104,11 +104,11 @@ func TestPaletteCursorWrapsToLastCommand(t *testing.T) {
 	m := newPaletteModel(t)
 
 	// Theme commands follow the module list; up from the first result
-	// wraps to the last preset (gruvbox), and enter applies it without
-	// leaving the current module.
+	// wraps to the last preset (high-contrast), and enter applies it
+	// without leaving the current module.
 	m, _ = send(t, m, tea.KeyMsg{Type: tea.KeyUp})
 	m, _ = send(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	if m.theme.Name != "gruvbox" {
+	if m.theme.Name != "high-contrast" {
 		t.Fatalf("up from the first result must wrap to the last theme, theme = %q", m.theme.Name)
 	}
 	if m.active != screens.Dashboard {

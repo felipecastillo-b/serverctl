@@ -165,13 +165,19 @@ missing or fails serverctl still emits OSC52. Two limits matter:
 
 ## Theme and terminal compatibility
 
-The five built-in themes (dark, light, dracula, nord, gruvbox) are selected
-with the `theme` config key or from the command palette. They assume a
-color-capable ANSI terminal.
+The built-in themes (dark, light, dracula, nord, gruvbox, catppuccin,
+solarized, tokyo-night and high-contrast) are selected with the `theme` config
+key or from the command palette. They assume a color-capable ANSI terminal.
+The high-contrast preset targets a black terminal background: serverctl does
+not paint the screen background, so its contrast targets hold only when the
+terminal's own background matches.
 
-There is no `NO_COLOR` mode and no `--ascii`/low-unicode mode yet; both are
-tracked as A8 in the [roadmap](../ROADMAP.md) and are not available in the
-current release. If `TERM` is unset or `dumb`, export a real terminfo name:
+A non-empty `NO_COLOR` is honored: the renderer switches to its plain profile,
+so serverctl emits no ANSI styling (no colors, bold or reverse). Selection is
+currently carried by color, so the selected table row, log entry or palette
+row is not visually distinct in no-color mode; a dedicated no-color indicator
+is tracked as a follow-up. `--ascii`/low-unicode mode is not planned. If
+`TERM` is unset or `dumb`, export a real terminfo name:
 
 ```bash
 export TERM=xterm-256color
