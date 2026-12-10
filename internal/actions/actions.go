@@ -46,9 +46,13 @@ func (s ProcessSignal) String() string {
 }
 
 // Actor executes whitelisted mutations. The zero value is ready to use;
-// Actor is stateless so the security boundary lives entirely in the
-// whitelist and the validation below.
-type Actor struct{}
+// the security boundary lives entirely in the whitelist and the validation
+// below. check and euid are test seams for the read-only preflight; a zero
+// Actor always uses the real polkit query and the process's effective uid.
+type Actor struct {
+	check polkitChecker
+	euid  func() int
+}
 
 // Signal delivers sig to pid after validating both. Validation rejects
 // non-positive pids and any signal outside the whitelist before any
