@@ -88,6 +88,11 @@ func (m Model) View(th theme.Theme, height int) string {
 		Foreground(th.Background).
 		Width(Width - 1).
 		MaxWidth(Width - 1)
+	if th.Mono {
+		// No color is available: reverse video keeps the selected module
+		// visible alongside the selection mark.
+		selectedStyle = selectedStyle.Reverse(true)
+	}
 	markStyle := lipgloss.NewStyle().Foreground(th.Primary)
 
 	rows := make([]string, 0, len(m.titles))

@@ -28,10 +28,13 @@ func envWithout(names ...string) []string {
 	return env
 }
 
-// TestNoColorHonored pins the contract serverctl documents: a non-empty
-// NO_COLOR disables ANSI styling even when CLICOLOR_FORCE would otherwise
-// force it on. CLICOLOR_FORCE alone is the positive control, because the
-// test environment is not a TTY and lipgloss stays plain regardless.
+// TestNoColorHonored pins the renderer behavior serverctl starts from: with
+// NO_COLOR set, lipgloss's default profile is plain, so a color-only style
+// emits no ANSI styling at all. The app then forces ANSI and uses
+// theme.Mono so non-color attributes (reverse, bold) survive; see the mono
+// tests in the app, screens, palette and sidebar packages. CLICOLOR_FORCE
+// alone is the positive control, because the test environment is not a TTY
+// and lipgloss stays plain regardless.
 func TestNoColorHonored(t *testing.T) {
 	plain := runColorHelper(t, "NO_COLOR=1", "CLICOLOR_FORCE=1")
 	if strings.Contains(plain, "\x1b[") {

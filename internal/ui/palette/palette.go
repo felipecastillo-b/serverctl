@@ -19,6 +19,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/felipecastillo-b/serverctl/internal/ui/input"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
 
@@ -61,7 +62,7 @@ type Model struct {
 func New(titles []string, th theme.Theme) Model {
 	// The textinput mirrors the processes screen's filter
 	// (processes.go): short prompt, bounded input, fixed width.
-	filter := textinput.New()
+	filter := input.NewFilter(th)
 	filter.Prompt = "> "
 	filter.Placeholder = "type to filter"
 	filter.CharLimit = 64
@@ -164,6 +165,10 @@ func (m Model) View(width, height int) string {
 
 	titleStyle := lipgloss.NewStyle().Foreground(m.theme.Primary).Bold(true)
 	selectedStyle := lipgloss.NewStyle().Background(m.theme.Accent).Foreground(m.theme.Background)
+	if m.theme.Mono {
+		// Without color the selection must stay visible: reverse the row.
+		selectedStyle = selectedStyle.Reverse(true)
+	}
 	rowStyle := lipgloss.NewStyle().Foreground(m.theme.Foreground)
 	mutedStyle := lipgloss.NewStyle().Foreground(m.theme.Muted)
 

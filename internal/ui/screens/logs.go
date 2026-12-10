@@ -16,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
+	"github.com/felipecastillo-b/serverctl/internal/ui/input"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
 
@@ -200,7 +201,7 @@ func newLogs(reader core.JournalReader, th theme.Theme, interval time.Duration,
 	if interval <= 0 {
 		interval = defaultLogsInterval
 	}
-	filter := textinput.New()
+	filter := input.NewFilter(th)
 	filter.Prompt = "/"
 	filter.CharLimit = 64
 	filter.Width = 30
@@ -696,10 +697,15 @@ func (s *logs) selectedLine(line string) string {
 			line += strings.Repeat(" ", pad)
 		}
 	}
-	return lipgloss.NewStyle().
+	style := lipgloss.NewStyle().
 		Foreground(s.theme.Background).
-		Background(s.theme.Primary).
-		Render(line)
+		Background(s.theme.Primary)
+	if s.theme.Mono {
+		// Without color the paused entry must stay visible: reverse
+		// the full-width line.
+		style = style.Reverse(true)
+	}
+	return style.Render(line)
 }
 
 // placeSelection anchors the viewport window on the selection: following

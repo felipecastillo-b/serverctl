@@ -17,6 +17,7 @@ import (
 	"github.com/felipecastillo-b/serverctl/internal/actions"
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/confirm"
+	"github.com/felipecastillo-b/serverctl/internal/ui/input"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
 
@@ -227,7 +228,7 @@ func newServices(lister core.UnitLister, th theme.Theme, manager core.UnitManage
 	if interval <= 0 {
 		interval = defaultServicesInterval
 	}
-	filter := textinput.New()
+	filter := input.NewFilter(th)
 	filter.Prompt = "/"
 	filter.CharLimit = 64
 	filter.Width = 30

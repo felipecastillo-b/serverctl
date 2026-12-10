@@ -172,12 +172,13 @@ The high-contrast preset targets a black terminal background: serverctl does
 not paint the screen background, so its contrast targets hold only when the
 terminal's own background matches.
 
-A non-empty `NO_COLOR` is honored: the renderer switches to its plain profile,
-so serverctl emits no ANSI styling (no colors, bold or reverse). Selection is
-currently carried by color, so the selected table row, log entry or palette
-row is not visually distinct in no-color mode; a dedicated no-color indicator
-is tracked as a follow-up. `--ascii`/low-unicode mode is not planned. If
-`TERM` is unset or `dumb`, export a real terminfo name:
+A non-empty `NO_COLOR` (or `CLICOLOR=0`) is honored: serverctl renders with a
+colorless palette and emits no color sequences, while keeping bold and reverse
+video. Those non-color attributes keep the UI legible: the header bar and
+sidebar selection reverse, and the table cursor row, log selection and palette
+row reverse as well. The color presets are hidden from the command palette
+because they would reintroduce color. `--ascii`/low-unicode mode is not
+planned. If `TERM` is unset or `dumb`, export a real terminfo name:
 
 ```bash
 export TERM=xterm-256color
@@ -218,7 +219,7 @@ explicit "not supported" statement for each area.
 | Logs | Journal visibility depends on groups | Join `systemd-journal` (or `adm`) and re-login |
 | Containers | Local Docker/Podman socket only; no lifecycle actions or detail views | Start the local socket; use `docker`/`podman` for actions |
 | Clipboard | OSC52 may be dropped by the terminal or tmux | `set -g set-clipboard on`; optional local `clipboard_fallback` (`wl-copy`/`xclip`/`xsel`) |
-| Terminal | No `NO_COLOR`/ASCII mode | Not available yet (A8); use a color terminal |
+| Terminal | No low-unicode/ASCII mode | Not planned; `NO_COLOR` is supported and keeps reverse-video selection cues |
 | Sensors | Temperature only; chips outside the tier table render sorted last | Extend the tier table as hardware appears |
 | Sensors | No fan/voltage/current readings | Not planned; use vendor tooling |
 | SMART | Needs root or `CAP_SYS_RAWIO` | Out of scope; run `smartctl` manually |

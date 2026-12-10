@@ -203,3 +203,30 @@ func TestNoZeroColors(t *testing.T) {
 		}
 	}
 }
+
+// TestMonoThemeIsColorless pins the runtime no-color palette: every color
+// role is empty so lipgloss emits no color sequences, and Mono is set so
+// components switch their selection cues to reverse video and glyphs.
+func TestMonoThemeIsColorless(t *testing.T) {
+	th := theme.Mono()
+	if !th.Mono {
+		t.Fatal("Mono() must set the Mono flag")
+	}
+	colors := map[string]lipgloss.Color{
+		"Background": th.Background,
+		"Foreground": th.Foreground,
+		"Primary":    th.Primary,
+		"Secondary":  th.Secondary,
+		"Accent":     th.Accent,
+		"Success":    th.Success,
+		"Warning":    th.Warning,
+		"Danger":     th.Danger,
+		"Muted":      th.Muted,
+		"Border":     th.Border,
+	}
+	for field, color := range colors {
+		if color != lipgloss.Color("") {
+			t.Errorf("mono %s = %q, want empty", field, color)
+		}
+	}
+}

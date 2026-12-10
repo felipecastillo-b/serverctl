@@ -18,6 +18,7 @@ import (
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/format"
+	"github.com/felipecastillo-b/serverctl/internal/ui/input"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
 
@@ -209,7 +210,7 @@ func newStorage(lister core.StorageLister, th theme.Theme, interval time.Duratio
 	if interval <= 0 {
 		interval = defaultStorageInterval
 	}
-	filter := textinput.New()
+	filter := input.NewFilter(th)
 	filter.Prompt = "/"
 	filter.CharLimit = 64
 	filter.Width = 30

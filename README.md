@@ -146,7 +146,7 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 - Deterministic `--demo` mode: curated fixtures for every screen, simulated actions, and no system or audit access
 - Copy any detail, log entry or selected table row with `y` (OSC52 by default; optional `wl-copy`/`xclip`/`xsel` fallback)
 - Built-in themes: dark, light, dracula, nord, gruvbox, catppuccin (Mocha), solarized (Dark), tokyo-night and high-contrast, selected with the `theme` config key or switched at runtime from the command palette
-- Accessibility: a `high-contrast` preset and `NO_COLOR` support that disables ANSI styling
+- Accessibility: a `high-contrast` preset and `NO_COLOR` support that disables color while reverse-video and glyph cues keep the selection visible
 - Dashboard attention panel: failed units, filesystems at or above 85%, load over core capacity and recent failed SSH attempts, with `enter` jumping to the owning module
 - Dashboard overview: CPU, memory, load, uptime, kernel, hardware summary
 - Process list with sort/filter, mouse-wheel navigation, confirmed signal actions, and drill-down details
@@ -166,6 +166,7 @@ The source build lands in `bin/serverctl`; see [Usage](#usage) for the flags.
 
 ```bash
 bin/serverctl                  # launch the TUI (q or ctrl+c quits, ? help, ctrl+p palette)
+NO_COLOR=1 bin/serverctl       # no color; reverse-video selection cues stay
 bin/serverctl -demo            # deterministic demo data; no system access, actions simulated
 bin/serverctl -config FILE     # launch with a specific config file
 bin/serverctl -version         # print the build version and exit
@@ -239,9 +240,12 @@ screen_keys:             # screen -> action -> key
 `theme` selects one of the built-in presets; palette colors are fixed, so
 contrast stays testable. The command palette (`ctrl+p`) also lists the presets
 and applies one for the current session without writing the config file.
-A non-empty `NO_COLOR` disables all ANSI styling; see
-[docs/troubleshooting.md](docs/troubleshooting.md#theme-and-terminal-compatibility)
-for the current no-color selection limitation.
+A non-empty `NO_COLOR` (or `CLICOLOR=0`) disables color: serverctl renders
+with a colorless palette and emits no color sequences, and the color presets
+are hidden from the command palette because they would reintroduce color.
+Reverse video and glyphs keep the layout legible: the header bar and sidebar
+selection reverse, and the table cursor row, log selection and palette row
+reverse as well.
 `keys` and `screen_keys` change only the actions you list; omitted actions keep
 their built-in defaults. The configurable screen
 actions are listed in [ARCHITECTURE.md](ARCHITECTURE.md) §6; table and

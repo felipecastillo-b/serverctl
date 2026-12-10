@@ -1,7 +1,9 @@
 // Package theme defines the built-in color palettes of serverctl:
 // dark, light, dracula, nord, gruvbox, catppuccin, solarized,
 // tokyo-night and high-contrast. Every UI component derives its
-// lipgloss styles from a Theme.
+// lipgloss styles from a Theme. Mono is the runtime palette used when
+// NO_COLOR is active: every color role is empty, so components keep
+// their layout and non-color attributes only.
 package theme
 
 import "github.com/charmbracelet/lipgloss"
@@ -9,7 +11,10 @@ import "github.com/charmbracelet/lipgloss"
 // Theme is the color set shared by all UI components.
 type Theme struct {
 	// Name identifies the palette: one of the built-in preset names.
-	Name       string
+	Name string
+	// Mono marks the runtime no-color palette. Components then skip
+	// color styling and rely on reverse/bold attributes plus glyphs.
+	Mono       bool
 	Background lipgloss.Color
 	Foreground lipgloss.Color
 	Primary    lipgloss.Color
@@ -196,6 +201,14 @@ func HighContrast() Theme {
 		Muted:      lipgloss.Color("#bbbbbb"),
 		Border:     lipgloss.Color("#888888"),
 	}
+}
+
+// Mono returns the runtime no-color palette: every color role is empty, so
+// lipgloss emits no color sequences, and Mono is set so components switch
+// their selection cues to reverse video and glyphs. It is selected when
+// NO_COLOR (or CLICOLOR=0) is active, never by config name.
+func Mono() Theme {
+	return Theme{Name: "mono", Mono: true}
 }
 
 // FromName maps a config theme name to its palette; unknown names fall back

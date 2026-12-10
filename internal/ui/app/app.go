@@ -114,21 +114,42 @@ type paletteAction struct {
 
 // Options carries the injectable wiring of the root model: the source
 // bundle, the header identity and the audit sink. Production builds them
-// from the live system; tests and --demo inject fixtures.
+// from the live system; tests and --demo inject fixtures. Mono selects the
+// runtime no-color palette and its reverse-video selection cues.
 type Options struct {
 	Sources  screens.Sources
 	Identity string
 	Audit    screens.AuditRecorder
 	Demo     bool
+	Mono     bool
+}
+
+// LiveOptions returns the production wiring against the live system. Mono
+// is set by the entrypoint when NO_COLOR is active.
+func LiveOptions(mono bool) Options {
+	sys := collectors.New("/")
+	return Options{
+		Sources:  screens.SourcesFromSystem(sys),
+		Identity: headerIdentity(sys),
+		Mono:     mono,
+	}
+}
+
+// DemoOptions returns the deterministic demo wiring: fixed data, a fixed
+// identity and simulated actions with no system or audit access.
+func DemoOptions(mono bool) Options {
+	return Options{
+		Sources:  demo.Sources(),
+		Identity: demo.Identity,
+		Audit:    demo.NoopAudit,
+		Demo:     true,
+		Mono:     mono,
+	}
 }
 
 // New builds the root model against the live kernel interfaces.
 func New(cfg config.Config) Model {
-	sys := collectors.New("/")
-	return NewWithOptions(cfg, Options{
-		Sources:  screens.SourcesFromSystem(sys),
-		Identity: headerIdentity(sys),
-	})
+	return NewWithOptions(cfg, LiveOptions(false))
 }
 
 // NewWithSystem builds the root model reading system data from sys. Tests
@@ -144,12 +165,7 @@ func NewWithSystem(cfg config.Config, sys collectors.System) Model {
 // data, a fixed identity and simulated actions with no system or audit
 // access.
 func NewDemo(cfg config.Config) Model {
-	return NewWithOptions(cfg, Options{
-		Sources:  demo.Sources(),
-		Identity: demo.Identity,
-		Audit:    demo.NoopAudit,
-		Demo:     true,
-	})
+	return NewWithOptions(cfg, DemoOptions(false))
 }
 
 // NewWithOptions builds the root model from the injected wiring. Nil
@@ -184,6 +200,9 @@ func NewWithOptions(cfg config.Config, opts Options) Model {
 	}
 
 	th := theme.FromName(cfg.Theme)
+	if opts.Mono {
+		th = theme.Mono()
+	}
 	list := screens.All(th, src, cadences(cfg), cfg.ScreenKeys, navKeys(global))
 	titles := make([]string, len(list))
 	for i, s := range list {
@@ -473,15 +492,19 @@ func (m *Model) openPalette() {
 			}
 		}
 	}
-	for _, name := range config.ThemeNames() {
-		title := "Theme: " + name
-		if name == m.theme.Name {
-			title += " (current)"
+	// Theme presets are color, so no-color mode hides them: selecting one
+	// would have no visible effect.
+	if !m.theme.Mono {
+		for _, name := range config.ThemeNames() {
+			title := "Theme: " + name
+			if name == m.theme.Name {
+				title += " (current)"
+			}
+			items = append(items, title)
+			m.paletteActions = append(m.paletteActions, paletteAction{
+				kind: paletteTheme, themeName: name,
+			})
 		}
-		items = append(items, title)
-		m.paletteActions = append(m.paletteActions, paletteAction{
-			kind: paletteTheme, themeName: name,
-		})
 	}
 	m.palette.SetItems(items)
 	m.palette.Show()
@@ -492,6 +515,11 @@ func (m *Model) openPalette() {
 // render plain text, so the stack needs no restyle. The switch is
 // session-local: the config file is not written.
 func (m Model) setTheme(name string) Model {
+	if m.theme.Mono {
+		// Color is disabled for this session; a preset would reintroduce
+		// color sequences the user asked to suppress.
+		return m
+	}
 	th := theme.FromName(name)
 	m.theme = th
 	m.cfg.Theme = th.Name

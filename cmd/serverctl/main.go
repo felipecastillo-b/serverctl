@@ -12,6 +12,8 @@ import (
 	"runtime"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/felipecastillo-b/serverctl/internal/config"
 	"github.com/felipecastillo-b/serverctl/internal/doctor"
@@ -148,9 +150,18 @@ func runMode(configPath string, demo bool) error {
 		return err
 	}
 
-	model := app.New(cfg)
+	// NO_COLOR asks for no color, not for no styling: force a color-capable
+	// profile so the mono palette's reverse-video cues survive the terminal
+	// renderer's plain profile. Theme.Mono keeps every color role empty.
+	mono := termenv.EnvNoColor()
+	if mono {
+		lipgloss.SetColorProfile(termenv.ANSI)
+	}
+	var model app.Model
 	if demo {
-		model = app.NewDemo(cfg)
+		model = app.NewWithOptions(cfg, app.DemoOptions(mono))
+	} else {
+		model = app.NewWithOptions(cfg, app.LiveOptions(mono))
 	}
 	program := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	if _, err := program.Run(); err != nil {

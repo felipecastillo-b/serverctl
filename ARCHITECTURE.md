@@ -46,7 +46,7 @@ Dependencies point downward only: `ui` consumes ports defined in `core`; `collec
 | Collectors | Read-only adapters: procfs (`/proc`), sysfs/hwmon (`/sys`), systemd via D-Bus (`go-systemd`), journal (`sdjournal`), pacman local database (package count), login records (`/var/log/wtmp`, `lastlog`), Docker-compatible Engine API over the local unix socket (containers) | `internal/collectors` |
 | Actions | **Only layer allowed to mutate**: whitelisted service start/stop/restart via D-Bus and process signals, each gated by confirmation | `internal/actions` |
 | Demo | Deterministic fixtures for `--demo`; implements the screen read ports with curated data and simulates every action without system or audit access | `internal/demo` |
-| UI | Bubble Tea root model, screen router, sidebar, reusable components (table, modal, palette, help overlay), themes, keymap | `internal/ui` |
+| UI | Bubble Tea root model, screen router, sidebar, reusable components (table, modal, palette, help overlay), themes (color presets and the mono NO_COLOR palette), keymap | `internal/ui` |
 
 ## 3. Modules
 
