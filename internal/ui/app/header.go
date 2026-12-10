@@ -71,10 +71,16 @@ func (m Model) headerView() string {
 		}
 	}
 
-	return lipgloss.NewStyle().
+	header := lipgloss.NewStyle().
 		Background(m.theme.Primary).
 		Foreground(m.theme.Background).
-		Bold(true).
+		Bold(true)
+	if m.theme.Mono {
+		// Without color the header bar would vanish: reverse it so the
+		// title band stays visible.
+		header = header.Reverse(true)
+	}
+	return header.
 		Width(width).
 		MaxWidth(width).
 		Render(line)

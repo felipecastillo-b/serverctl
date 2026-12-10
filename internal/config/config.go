@@ -16,17 +16,31 @@ import (
 
 // Valid values for Config.Theme.
 const (
-	ThemeDark    = "dark"
-	ThemeLight   = "light"
-	ThemeDracula = "dracula"
-	ThemeNord    = "nord"
-	ThemeGruvbox = "gruvbox"
+	ThemeDark         = "dark"
+	ThemeLight        = "light"
+	ThemeDracula      = "dracula"
+	ThemeNord         = "nord"
+	ThemeGruvbox      = "gruvbox"
+	ThemeCatppuccin   = "catppuccin"
+	ThemeSolarized    = "solarized"
+	ThemeTokyoNight   = "tokyo-night"
+	ThemeHighContrast = "high-contrast"
 )
 
 // ThemeNames returns every accepted Config.Theme value in the order the
 // README documents them.
 func ThemeNames() []string {
-	return []string{ThemeDark, ThemeLight, ThemeDracula, ThemeNord, ThemeGruvbox}
+	return []string{
+		ThemeDark,
+		ThemeLight,
+		ThemeDracula,
+		ThemeNord,
+		ThemeGruvbox,
+		ThemeCatppuccin,
+		ThemeSolarized,
+		ThemeTokyoNight,
+		ThemeHighContrast,
+	}
 }
 
 // DefaultRefreshSeconds is how often screens refresh their data by default.

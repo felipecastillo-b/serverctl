@@ -97,17 +97,22 @@ launch. Each item becomes a GitHub Issue before implementation.
 
 **Type:** feature/polish · **Impact:** medium · **Effort:** S
 
-TUI users care about themes and limited terminals. The five presets are a good
-base; three more and a no-color path broaden the audience.
+TUI users care about themes and limited terminals. The five original presets
+were a good base; three more and a no-color path broaden the audience.
 
 Scope:
 
 - Catppuccin, Solarized and Tokyo Night presets with contrast tests.
-- `NO_COLOR`, `--ascii` / low-unicode mode and a high-contrast preset.
+- `NO_COLOR` and a high-contrast preset.
 - Keep presets integrated (not arbitrary YAML) so WCAG contrast stays testable.
 
 Done when: themes are selectable from config and the palette; every preset
-passes the contrast tests; the docs list them.
+passes the contrast tests; the docs list the presets and the `NO_COLOR`
+behavior.
+
+**Dropped:** `--ascii` / low-unicode mode was considered in #140 and dropped by
+maintainer decision: the glyph sweep across every screen did not justify its
+cost.
 
 ## 5. Out of scope
 

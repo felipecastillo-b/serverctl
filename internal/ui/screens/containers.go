@@ -16,6 +16,7 @@ import (
 
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/format"
+	"github.com/felipecastillo-b/serverctl/internal/ui/input"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
 
@@ -181,7 +182,7 @@ func newContainers(lister core.ContainerLister, th theme.Theme, interval time.Du
 	if interval <= 0 {
 		interval = defaultContainersInterval
 	}
-	filter := textinput.New()
+	filter := input.NewFilter(th)
 	filter.Prompt = "/"
 	filter.CharLimit = 64
 	filter.Width = 30

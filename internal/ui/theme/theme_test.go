@@ -22,6 +22,10 @@ func allPresets() []theme.Theme {
 		theme.Dracula(),
 		theme.Nord(),
 		theme.Gruvbox(),
+		theme.Catppuccin(),
+		theme.Solarized(),
+		theme.TokyoNight(),
+		theme.HighContrast(),
 	}
 }
 
@@ -36,6 +40,10 @@ func TestFromName(t *testing.T) {
 		{"dracula maps to dracula", "dracula", "dracula"},
 		{"nord maps to nord", "nord", "nord"},
 		{"gruvbox maps to gruvbox", "gruvbox", "gruvbox"},
+		{"catppuccin maps to catppuccin", "catppuccin", "catppuccin"},
+		{"solarized maps to solarized", "solarized", "solarized"},
+		{"tokyo-night maps to tokyo-night", "tokyo-night", "tokyo-night"},
+		{"high-contrast maps to high-contrast", "high-contrast", "high-contrast"},
 		{"unknown falls back to dark", "neon", "dark"},
 		{"empty falls back to dark", "", "dark"},
 	}
@@ -105,6 +113,31 @@ func TestMutedContrastOnEveryBackground(t *testing.T) {
 	}
 }
 
+// TestHighContrastRatios pins the stronger promise of the high-contrast
+// preset: body text clears WCAG AAA (7:1) and every color role rendered as
+// text clears AA (4.5:1) on the black background. Border stays decorative
+// and exempt, like every other palette's.
+func TestHighContrastRatios(t *testing.T) {
+	th := theme.HighContrast()
+	if ratio := contrastRatio(th.Foreground, th.Background); ratio < 7 {
+		t.Errorf("foreground contrast = %.2f:1, want >= 7:1", ratio)
+	}
+	roles := map[string]lipgloss.Color{
+		"Primary":   th.Primary,
+		"Secondary": th.Secondary,
+		"Accent":    th.Accent,
+		"Success":   th.Success,
+		"Warning":   th.Warning,
+		"Danger":    th.Danger,
+		"Muted":     th.Muted,
+	}
+	for role, color := range roles {
+		if ratio := contrastRatio(color, th.Background); ratio < 4.5 {
+			t.Errorf("%s contrast = %.2f:1, want >= 4.5:1", role, ratio)
+		}
+	}
+}
+
 // contrastRatio computes the WCAG 2.x contrast ratio of two colors:
 // relative luminance per channel (linearized sRGB), lighter over
 // darker with the 0.05 offsets.
@@ -167,6 +200,33 @@ func TestNoZeroColors(t *testing.T) {
 			if color == zero {
 				t.Errorf("theme %s: %s must not be empty", th.Name, field)
 			}
+		}
+	}
+}
+
+// TestMonoThemeIsColorless pins the runtime no-color palette: every color
+// role is empty so lipgloss emits no color sequences, and Mono is set so
+// components switch their selection cues to reverse video and glyphs.
+func TestMonoThemeIsColorless(t *testing.T) {
+	th := theme.Mono()
+	if !th.Mono {
+		t.Fatal("Mono() must set the Mono flag")
+	}
+	colors := map[string]lipgloss.Color{
+		"Background": th.Background,
+		"Foreground": th.Foreground,
+		"Primary":    th.Primary,
+		"Secondary":  th.Secondary,
+		"Accent":     th.Accent,
+		"Success":    th.Success,
+		"Warning":    th.Warning,
+		"Danger":     th.Danger,
+		"Muted":      th.Muted,
+		"Border":     th.Border,
+	}
+	for field, color := range colors {
+		if color != lipgloss.Color("") {
+			t.Errorf("mono %s = %q, want empty", field, color)
 		}
 	}
 }

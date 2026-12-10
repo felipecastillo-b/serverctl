@@ -21,6 +21,7 @@ import (
 	"github.com/felipecastillo-b/serverctl/internal/core"
 	"github.com/felipecastillo-b/serverctl/internal/ui/confirm"
 	"github.com/felipecastillo-b/serverctl/internal/ui/format"
+	"github.com/felipecastillo-b/serverctl/internal/ui/input"
 	"github.com/felipecastillo-b/serverctl/internal/ui/theme"
 )
 
@@ -183,7 +184,7 @@ func NewProcesses(sys ProcessSource, th theme.Theme, sender SignalSender, overri
 // state assertions.
 func newProcesses(sys ProcessSource, th theme.Theme, sender SignalSender,
 	overrides map[string]string) *processes {
-	filter := textinput.New()
+	filter := input.NewFilter(th)
 	filter.Prompt = "/"
 	filter.CharLimit = 64
 	filter.Width = 30
