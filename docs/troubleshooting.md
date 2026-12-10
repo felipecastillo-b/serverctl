@@ -19,16 +19,22 @@ Install-time failures (musl, glibc < 2.34, `PATH`, checksum) are covered in
 
 ## Service actions over SSH fail (polkit)
 
-**Symptom.** Starting, stopping or restarting a unit from an SSH session fails
-with `needs privileges — allow via a polkit rule or an active local session`,
-or with a raw D-Bus error mentioning interactive authentication.
+**Symptom.** Starting, stopping or restarting a unit shows a warning that
+polkit requires interactive authentication, with the equivalent
+`sudo systemctl <verb> <unit>` command, or fails with
+`needs privileges — allow via a polkit rule or an active local session` / a
+raw D-Bus error mentioning interactive authentication.
 
 **Cause.** Unit mutations go through the system D-Bus, where polkit decides
 whether the caller may run `org.freedesktop.systemd1.manage-units`. An SSH
 session is not an "active local" session, and serverctl deliberately ships no
 polkit authentication agent and never handles passwords (ARCHITECTURE.md §7).
+Before dispatch, serverctl performs the same polkit check read-only; when the
+action needs interactive authentication, the warning gives the reason and the
+exact command. The warning is advisory: `y` still tries the action.
 
-**First action.** For a one-off mutation, use the equivalent command over SSH:
+**First action.** Press `c` in the warning modal to copy the exact command, or
+use it directly:
 
 ```bash
 sudo systemctl restart <unit>   # or: start/stop <unit>
