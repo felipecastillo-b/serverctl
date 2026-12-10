@@ -267,6 +267,7 @@ func All(th theme.Theme, src Sources, cad Cadences,
 			// slow TTL. src.Units is actions.Actor in live mode (m4a).
 			services := newServices(src.Services, th, src.Units, cad.Services, screenKeys["services"])
 			services.setAudit(src.Audit)
+			services.setPreflight(UnitPreflight(src.Units))
 			out[i] = services
 		case Logs:
 			// src.Journal is collectors.System over sdjournal (m4c).

@@ -32,13 +32,25 @@ const (
 	gap = 4
 )
 
-// Model is a modal confirmation prompt: one question, yes/no buttons,
-// keyboard y/n/esc and mouse clicks on the buttons. The zero value is not
-// usable; build with New or Reset.
+// Model is a modal confirmation prompt: one question, optional detail
+// lines, yes/no buttons, keyboard y/n/esc, an optional c copy action and
+// mouse clicks on the buttons. The zero value is not usable; build with New
+// or Reset.
 type Model struct {
 	question string
 	decision Decision
 	theme    theme.Theme
+	// detail holds optional advisory lines rendered between the question
+	// and the buttons (the polkit preflight uses it).
+	detail []string
+	// yesLabel and noLabel replace the default "yes"/"no" wording when set.
+	yesLabel string
+	noLabel  string
+	// copyText and copy back the optional c action: copyText is the exact
+	// text written to the clipboard, and copy is the injected writer.
+	copyText string
+	copy     func(string)
+	copied   bool
 	// width and height of the last View are kept for mouse hit-testing:
 	// a click only lands after at least one render of this modal.
 	width  int
@@ -56,24 +68,103 @@ func New(question string, th theme.Theme) Model {
 func (m *Model) SetTheme(th theme.Theme) { m.theme = th }
 
 // Reset re-arms the modal with a new question, clearing any previous
-// decision so one Model can gate successive actions.
+// decision, detail, labels and copy target so one Model can gate successive
+// actions.
 func (m *Model) Reset(question string) {
 	m.question = question
 	m.decision = Pending
+	m.detail = nil
+	m.yesLabel = ""
+	m.noLabel = ""
+	m.copyText = ""
+	m.copy = nil
+	m.copied = false
+}
+
+// SetDetail installs optional advisory lines rendered between the question
+// and the buttons.
+func (m *Model) SetDetail(lines []string) {
+	m.detail = lines
+}
+
+// SetLabels replaces the default "yes"/"no" button wording. Empty strings
+// keep the defaults.
+func (m *Model) SetLabels(yes, no string) {
+	m.yesLabel = yes
+	m.noLabel = no
+}
+
+// SetCopy arms the c key with text and the writer that receives it. A nil
+// writer leaves the action disabled.
+func (m *Model) SetCopy(text string, write func(string)) {
+	m.copyText = text
+	m.copy = write
+	m.copied = false
 }
 
 // Decision reports the current answer; Pending while the modal is open.
 func (m Model) Decision() Decision { return m.decision }
 
-// UpdateKey consumes the modal's keys: y/Y confirm, n/N/esc deny. Every
-// other key leaves the modal open (the host swallows it).
+// UpdateKey consumes the modal's keys: y/Y confirm, n/N/esc deny, c copies
+// when a target is armed. Every other key leaves the modal open (the host
+// swallows it).
 func (m *Model) UpdateKey(msg tea.KeyMsg) {
 	switch strings.ToLower(msg.String()) {
 	case "y":
 		m.decision = Confirmed
 	case "n", "esc":
 		m.decision = Denied
+	case "c":
+		if m.copyText != "" && m.copy != nil {
+			m.copy(m.copyText)
+			m.copied = true
+		}
 	}
+}
+
+// yesText and noText resolve the button labels.
+func (m Model) yesText() string {
+	if m.yesLabel == "" {
+		return "yes"
+	}
+	return m.yesLabel
+}
+
+func (m Model) noText() string {
+	if m.noLabel == "" {
+		return "no"
+	}
+	return m.noLabel
+}
+
+// copyTextLabel resolves the copy hint, including the copied feedback.
+func (m Model) copyTextLabel() string {
+	if m.copied {
+		return "copied"
+	}
+	return "copy"
+}
+
+// buttonsPlain is the unstyled button line used for geometry and width
+// measurement; the styled line in View must stay in sync with it.
+func (m Model) buttonsPlain() string {
+	line := "y " + m.yesText() + strings.Repeat(" ", gap) + "n " + m.noText()
+	if m.copyText != "" && m.copy != nil {
+		line += strings.Repeat(" ", gap) + "c " + m.copyTextLabel()
+	}
+	return line
+}
+
+// contentPlain is the unstyled modal body in render order; buttonRects uses
+// it so the hit-test geometry always follows the rendered lines.
+func (m Model) contentPlain() []string {
+	lines := []string{m.question, ""}
+	lines = append(lines, m.detail...)
+	if len(m.detail) > 0 {
+		lines = append(lines, "")
+	}
+	lines = append(lines, m.buttonsPlain())
+	return lines
 }
 
 // rect is a half-open cell rectangle in screen coordinates.
@@ -90,7 +181,7 @@ func (r rect) contains(x, y int) bool {
 // buttons from the last View size. The math mirrors View exactly: a
 // centered bordered box with the buttons on its last content line.
 func (m Model) buttonRects() (yes, no rect) {
-	content := []string{m.question, "", "y yes" + strings.Repeat(" ", gap) + "n no"}
+	content := m.contentPlain()
 	widest := 0
 	for _, line := range content {
 		if w := lipgloss.Width(line); w > widest {
@@ -106,9 +197,11 @@ func (m Model) buttonRects() (yes, no rect) {
 	// First content line sits below the border and the top padding.
 	buttonY := oy + 1 + padY + len(content) - 1
 	buttonX := ox + 1 + padX
-	yes = rect{buttonX, buttonY, buttonX + len("y yes"), buttonY + 1}
-	noStart := buttonX + len("y yes") + gap
-	no = rect{noStart, buttonY, noStart + len("n no"), buttonY + 1}
+	yesText := "y " + m.yesText()
+	noText := "n " + m.noText()
+	yes = rect{buttonX, buttonY, buttonX + lipgloss.Width(yesText), buttonY + 1}
+	noStart := buttonX + lipgloss.Width(yesText) + gap
+	no = rect{noStart, buttonY, noStart + lipgloss.Width(noText), buttonY + 1}
 	return yes, no
 }
 
@@ -135,11 +228,19 @@ func (m *Model) View(width, height int) string {
 
 	keyStyle := lipgloss.NewStyle().Foreground(m.theme.Primary).Bold(true)
 	descStyle := lipgloss.NewStyle().Foreground(m.theme.Muted)
-	buttons := keyStyle.Render("y") + descStyle.Render(" yes") +
+	buttons := keyStyle.Render("y") + descStyle.Render(" "+m.yesText()) +
 		strings.Repeat(" ", gap) +
-		keyStyle.Render("n") + descStyle.Render(" no")
+		keyStyle.Render("n") + descStyle.Render(" "+m.noText())
+	if m.copyText != "" && m.copy != nil {
+		buttons += strings.Repeat(" ", gap) +
+			keyStyle.Render("c") + descStyle.Render(" "+m.copyTextLabel())
+	}
 
-	content := m.question + "\n\n" + buttons
+	content := m.question + "\n\n"
+	if len(m.detail) > 0 {
+		content += strings.Join(m.detail, "\n") + "\n\n"
+	}
+	content += buttons
 	box := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(m.theme.Border).
