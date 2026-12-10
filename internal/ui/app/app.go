@@ -68,9 +68,13 @@ type Model struct {
 	// unitAction dispatches a unit lifecycle verb; production points it
 	// at actions.Actor, tests inject fakes.
 	unitAction func(action screens.UnitAction, unit string) error
-	width      int
-	height     int
-	now        time.Time
+	// unitPreflight is the optional advisory polkit preflight for palette
+	// lifecycle actions. Nil disables it; production derives it from the
+	// unit manager.
+	unitPreflight func(action screens.UnitAction, unit string) *actions.PreflightWarning
+	width         int
+	height        int
+	now           time.Time
 	// identity is the "user@host" label rendered at the right of the
 	// header; empty when neither component is available.
 	identity string
@@ -122,6 +126,10 @@ type Options struct {
 	Audit    screens.AuditRecorder
 	Demo     bool
 	Mono     bool
+	// UnitPreflight overrides the advisory polkit preflight for unit
+	// lifecycle actions. Nil derives it from Sources.Units when that
+	// manager implements actions.UnitPreflighter.
+	UnitPreflight func(action screens.UnitAction, unit string) *actions.PreflightWarning
 }
 
 // LiveOptions returns the production wiring against the live system. Mono
@@ -158,6 +166,9 @@ func NewWithSystem(cfg config.Config, sys collectors.System) Model {
 	return NewWithOptions(cfg, Options{
 		Sources:  screens.SourcesFromSystem(sys),
 		Identity: headerIdentity(sys),
+		// NewWithSystem is the fixture-backed constructor: never let a
+		// host's live polkit state leak into a test or a fixture.
+		UnitPreflight: func(screens.UnitAction, string) *actions.PreflightWarning { return nil },
 	})
 }
 
@@ -211,6 +222,10 @@ func NewWithOptions(cfg config.Config, opts Options) Model {
 
 	signal := src.Signal
 	units := src.Units
+	unitPreflight := opts.UnitPreflight
+	if unitPreflight == nil {
+		unitPreflight = screens.UnitPreflight(units)
+	}
 
 	return Model{
 		cfg:     cfg,
@@ -231,8 +246,9 @@ func NewWithOptions(cfg config.Config, opts Options) Model {
 				return units.Start(unit)
 			}
 		},
-		active: screens.Dashboard,
-		now:    time.Now(),
+		unitPreflight: unitPreflight,
+		active:        screens.Dashboard,
+		now:           time.Now(),
 
 		identity: opts.Identity,
 		audit:    audit,
@@ -442,6 +458,15 @@ func (m Model) handlePaletteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if pending.kind == paletteTheme {
 			return m.setTheme(pending.themeName), nil
 		}
+		if pending.kind == paletteUnitLifecycle {
+			if warning := m.unitPreflightWarning(pending.action, pending.unit); warning != nil {
+				m.pendingAction = pending
+				m.confirm.Reset(m.paletteQuestion(pending))
+				screens.ApplyPreflightWarning(&m.confirm, warning, m.copier)
+				m.confirmOpen = true
+				return m, cmd
+			}
+		}
 		if !pending.confirm {
 			return m, m.dispatchPaletteAction(pending)
 		}
@@ -531,6 +556,15 @@ func (m Model) setTheme(name string) Model {
 	m.palette.SetTheme(th)
 	m.confirm.SetTheme(th)
 	return m
+}
+
+// unitPreflightWarning asks the optional advisory preflight port; nil
+// disables it.
+func (m Model) unitPreflightWarning(action screens.UnitAction, unit string) *actions.PreflightWarning {
+	if m.unitPreflight == nil {
+		return nil
+	}
+	return m.unitPreflight(action, unit)
 }
 
 // unitActionTitle is the palette item wording for a unit lifecycle verb.
