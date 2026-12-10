@@ -1,13 +1,13 @@
 # serverctl Roadmap
 
-**Current release: [v0.22.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.22.0) (2026-12-09).**
+**Current release: [v0.23.0](https://github.com/felipecastillo-b/serverctl/releases/tag/v0.23.0) (2026-12-10).**
 
 serverctl is a local-first, single-binary TUI for Linux server administration
-and monitoring over SSH. Every milestone through v0.22.0 is shipped; per-release
+and monitoring over SSH. Every milestone through v0.23.0 is shipped; per-release
 details live in [GitHub Releases](https://github.com/felipecastillo-b/serverctl/releases).
-This document stays forward-looking: the active queue is **A — adoption and
-first users**, followed by **B — product depth** and **C — quality and
-robustness** once A is complete.
+This document stays forward-looking: queue **A — adoption and first users** is
+complete as of v0.23.0; **B — product depth** and **C — quality and robustness**
+are the reference queues for what comes next.
 
 ## 1. How we work
 
@@ -17,14 +17,14 @@ robustness** once A is complete.
 - PRs are review-sized, around ≤ 400 changed lines; larger work is split into
   stacked PRs.
 - All code and documentation are MIT licensed.
-- The active queue is §4 (A). B and C are reference queues: do not start them
-  until A is complete or the maintainer reprioritizes explicitly. Each A item
-  becomes a GitHub Issue before implementation.
+- Queue A (§4) is complete. B and C are reference queues: do not start them
+  until the maintainer reprioritizes explicitly. Each new item becomes a GitHub
+  Issue before implementation.
 
 ### Release policy (0.x)
 
 - Bug-fix-only batches tag patch releases: `v0.18.1`, `v0.18.2`, ...
-- The first new feature or visible change bumps MINOR: `v0.22.0`.
+- The first new feature or visible change bumps MINOR: `v0.23.0`.
 - Docs-only changes ride along with the next release and do not need a tag.
 - Tags are annotated (`serverctl vX.Y.Z — summary`); the release workflow
   publishes automatically on tag push.
@@ -39,18 +39,23 @@ queue is GitHub issues.
 
 ## 2. Current state
 
-**v0.22.0** ships the full single-host surface: Dashboard, Processes, Services,
+**v0.23.0** ships the full single-host surface: Dashboard, Processes, Services,
 Logs, Storage, Network, Packages, Users and Containers, under a command palette,
-five themes, a screen stack with detail views, keyboard/mouse parity, guarded
-actions with confirmation and audit, deterministic `--demo` data, `y` copy for
-details, log entries and every table row, an opt-in local clipboard fallback
-(`clipboard_fallback`: `auto`, `wl-copy`, `xclip`, `xsel`) that keeps OSC52 as
-the default, and `serverctl doctor`: read-only PASS/WARN/FAIL first-run
+nine themes (dark, light, dracula, nord, gruvbox, catppuccin, solarized,
+tokyo-night and high-contrast), a screen stack with detail views, keyboard/mouse
+parity, guarded actions with confirmation and audit, deterministic `--demo` data,
+`y` copy for details, log entries and every table row, an opt-in local clipboard
+fallback (`clipboard_fallback`: `auto`, `wl-copy`, `xclip`, `xsel`) that keeps
+OSC52 as the default, and `serverctl doctor`: read-only PASS/WARN/FAIL first-run
 diagnostics for systemd/D-Bus, journal access, container sockets, sensors,
 package detection, config, terminal clipboard support and the Linux/glibc
 floor, each with the exact fix. `serverctl --version` reports the release,
 commit, build date and Go version, so a bug report carries its own build
 identity.
+
+This release also honors `NO_COLOR` with a colorless palette and reverse-video
+selection cues, and adds a high-contrast preset whose body text targets WCAG
+AAA.
 
 Distribution now starts with a checksum-verifying one-line installer, and every
 release carries amd64/arm64 `.deb` and `.rpm` assets alongside the tarballs and
@@ -79,23 +84,22 @@ issue labeled `bug`.
 | Attention | Counts failed `.service` units only, matching the Services screen; failed mounts, sockets and timers are not surfaced | by design; §6/B1-B2 expand this |
 | Attention | Failed SSH attempts are bounded by the Users collector's 200-entry window, so the panel count is a lower bound on a very busy host | by design |
 | Keybindings | Table and viewport navigation keys (arrows, pgup/pgdown, home/end, half-page) are built-in; `screen_keys` covers action bindings only | by design |
+| Terminal | No low-unicode/ASCII mode | not planned; `NO_COLOR` is supported with reverse-video selection cues |
 | Delivery | AUR publication blocked: registrations are disabled on the site; the parked PKGBUILD is frozen at v0.2.0 metadata and must be refreshed before publication | blocked |
 | Delivery | Released binaries are dynamically linked and require glibc 2.34+; the static/musl proposal was cancelled and the floor is accepted | by design |
 | Delivery | `.deb`/`.rpm` are unsigned release assets, not apt/dnf repositories; there are no automatic updates and no GPG signatures yet | by design |
 
-## 4. Next queue: A — Adoption and first users
+## 4. Completed queue: A — Adoption and first users
 
-A is the only active queue. A1 shipped in v0.19.0, A2 in v0.20.0 and A3–A7 in
-v0.22.0. A8 is post-launch polish unless there is spare capacity before
-launch. Each item becomes a GitHub Issue before implementation.
+Queue A is complete. A1 shipped in v0.19.0, A2 in v0.20.0, A3–A7 in v0.22.0
+and A8 in v0.23.0. B and C are reference queues until the maintainer picks the
+next item; each new item becomes a GitHub Issue before implementation.
 
-**Start order:** A8 after the first user feedback.
-
-**Tracking issues:** A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140).
+**Tracking issues:** A8 [#140](https://github.com/felipecastillo-b/serverctl/issues/140) (closed).
 
 ### A8 — Themes and accessibility
 
-**Type:** feature/polish · **Impact:** medium · **Effort:** S
+**Shipped in v0.23.0.** · **Type:** feature/polish · **Impact:** medium · **Effort:** S
 
 TUI users care about themes and limited terminals. The five original presets
 were a good base; three more and a no-color path broaden the audience.
