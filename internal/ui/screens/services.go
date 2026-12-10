@@ -180,6 +180,11 @@ type services struct {
 	copier Copier
 	copy   copyNote
 
+	// preflight is the optional advisory authorization check. Nil means
+	// the manager has no preflight implementation, so actions dispatch
+	// exactly as before.
+	preflight func(UnitAction, string) *actions.PreflightWarning
+
 	// interval is the screen's own refresh cadence; lastGood is the
 	// instant of its last successful round, the keeps-last-good
 	// bookkeeping of §5: a failed round keeps the listing standing and
@@ -273,6 +278,12 @@ func (s *services) setCopier(copier Copier) {
 	if copier != nil {
 		s.copier = copier
 	}
+}
+
+// setPreflight installs the optional advisory authorization check; All
+// derives it from the manager when it implements actions.UnitPreflighter.
+func (s *services) setPreflight(preflight func(UnitAction, string) *actions.PreflightWarning) {
+	s.preflight = preflight
 }
 
 // recordAudit writes one modal decision, falling back to the live sink when
@@ -577,31 +588,57 @@ func (s *services) UnitTarget() (UnitTarget, bool) {
 
 // startUnit starts the cursor's unit directly: starting a service is
 // not destructive, so §7's confirmation gate does not apply to it. The
-// manager call runs as a tea.Cmd; m4a's Actor audits the executed or
+// one exception is the advisory polkit preflight: when the action would
+// fail without an authentication agent, the warning modal appears before
+// dispatch and the user can copy the equivalent command or try anyway.
+// The manager call runs as a tea.Cmd; m4a's Actor audits the executed or
 // failed attempt itself.
 func (s *services) startUnit() tea.Cmd {
 	if len(s.view) == 0 {
 		s.status = "no unit selected"
 		return nil
 	}
-	return s.runUnit(unitStart, s.view[s.table.Cursor()].Name)
+	name := s.view[s.table.Cursor()].Name
+	if warning := s.preflightWarning(unitStart, name); warning != nil {
+		s.openUnitModal(unitStart, name, warning)
+		return nil
+	}
+	return s.runUnit(unitStart, name)
 }
 
 // requestLifecycle opens the §7 confirmation modal for verb on the
 // selected unit: stop and restart can take a machine down, so they only
-// run behind an explicit answer.
+// run behind an explicit answer. The same modal carries the advisory
+// polkit preflight when the action would need an authentication agent.
 func (s *services) requestLifecycle(verb UnitAction) tea.Cmd {
 	if len(s.view) == 0 {
 		s.status = "no unit selected"
 		return nil
 	}
 	name := s.view[s.table.Cursor()].Name
+	s.openUnitModal(verb, name, s.preflightWarning(verb, name))
+	return nil
+}
+
+// openUnitModal arms the confirmation modal for verb on name, adding the
+// advisory preflight detail when warning is non-nil.
+func (s *services) openUnitModal(verb UnitAction, name string, warning *actions.PreflightWarning) {
 	s.modal.Reset(verb.Question(name))
+	if warning != nil {
+		ApplyPreflightWarning(&s.modal, warning, s.copier)
+	}
 	s.modalOpen = true
 	s.modalVerb = verb
 	s.modalUnit = name
 	s.status = ""
-	return nil
+}
+
+// preflightWarning asks the optional preflight port; nil disables it.
+func (s *services) preflightWarning(verb UnitAction, name string) *actions.PreflightWarning {
+	if s.preflight == nil {
+		return nil
+	}
+	return s.preflight(verb, name)
 }
 
 // resolveModal closes the modal once decided. §7 wants every attempt
