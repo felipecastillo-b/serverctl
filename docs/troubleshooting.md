@@ -199,7 +199,7 @@ export TERM=xterm-256color
 - **glibc 2.34+.** Released binaries are dynamically linked. Debian 12+,
   Ubuntu 22.04+ and current Fedora meet this; musl/Alpine does not. A
   static/musl build is not planned.
-- **Source builds** need Go 1.26.11+ (the `go.mod` minimum) and the systemd
+- **Source builds** need Go 1.26.12+ (the `go.mod` minimum) and the systemd
   headers: `systemd-libs` on Arch, `libsystemd-dev` on Debian/Ubuntu.
 - **Verified platform.** Arch Linux is the verified daily-use platform. The
   dpkg and rpm package-count adapters are fixture-tested; there is no live

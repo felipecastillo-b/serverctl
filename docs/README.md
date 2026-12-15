@@ -22,7 +22,7 @@ the system or the audit log.
 
 ## Regenerate
 
-Prerequisites: `vhs` with `ttyd` and `ffmpeg` on `PATH`, Go 1.26.11+, and the
+Prerequisites: `vhs` with `ttyd` and `ffmpeg` on `PATH`, Go 1.26.12+, and the
 systemd headers (the app builds with cgo). On Arch:
 
 ```bash
