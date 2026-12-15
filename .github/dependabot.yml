@@ -25,6 +25,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "github.com/godbus/dbus/v5"
         update-types: ["version-update:semver-major"]
+      # exp/teatest has no tagged releases; the updater misreads its
+      # pseudo-version and fails the whole run looking for a v0.1.0 tag.
+      # Update it manually with `go get ...@latest` when needed.
+      - dependency-name: "github.com/charmbracelet/x/exp/teatest"
+        versions: ["*"]
 
   - package-ecosystem: github-actions
     directory: "/"
